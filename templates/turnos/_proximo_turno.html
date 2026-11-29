@@ -1,0 +1,14 @@
+{% load humanize %}
+{% comment %}
+  Tarjeta de resumen «Próximo turno» del portal del productor.
+  Requiere: prox (Turno con fecha asignada, el primero de la agenda).
+{% endcomment %}
+<div class="prod-dato prod-dato-dorado">
+  <i class="bi bi-calendar-event prod-dato-icono" aria-hidden="true"></i>
+  <div>
+    <span class="prod-dato-valor prod-dato-valor-chico">{{ prox.fecha_entrega|date:"D d/m" }}</span>
+    <span class="prod-dato-titulo">Próximo turno</span>
+    <span class="prod-dato-sub"><strong>{{ prox.kilos_estimados|intcomma }} kg</strong> · {{ prox.horario_display }} hs</span>
+    <span class="prod-dato-sub">{{ prox.empresa.nombre }}</span>
+  </div>
+</div>

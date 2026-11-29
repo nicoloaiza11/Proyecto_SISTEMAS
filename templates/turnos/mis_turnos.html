@@ -1,196 +1,221 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}Mis Turnos{% endblock %}
 
-{% block extra_head %}
-<style>
-  /* ---- Columna Recomendación Climática ---- */
-  .clima-cell {
-    min-width: 230px;
-    max-width: 300px;
-  }
-  .clima-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 0.22rem 0.6rem;
-    border-radius: 20px;
-    white-space: nowrap;
-  }
-  .clima-badge.disponible   { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
-  .clima-badge.alerta       { background: #FFFBEB; color: #92400E; border: 1px solid #FDE68A; }
-  .clima-badge.info         { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
-  .clima-badge.muted        { background: #F3F4F6; color: #6B7280; border: 1px solid #E5E7EB; }
-
-  .clima-recomendacion {
-    font-size: 0.72rem;
-    color: var(--color-text-muted);
-    margin-top: 0.25rem;
-    line-height: 1.35;
-  }
-  .clima-detalle {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem 0.8rem;
-    margin-top: 0.3rem;
-    font-size: 0.7rem;
-    color: #374151;
-  }
-  .clima-detalle span { white-space: nowrap; }
-</style>
-{% endblock %}
-
 {% block content %}
-<div class="container pb-5">
+<div class="container prod-panel pb-5">
 
-  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
-    <div>
-      <span class="section-eyebrow"><i class="bi bi-person-badge me-1"></i> Portal del Productor</span>
-      <h1 class="h2 mb-1">Mis Turnos</h1>
-      <p class="text-muted small mb-0">Turnos pendientes de confirmación, confirmados y en playa.</p>
+  <!-- =====================================================================
+       Bienvenida con Tabito
+       ===================================================================== -->
+  <section class="prod-bienvenida" aria-labelledby="prodSaludo">
+    <img class="prod-bienvenida-tabito" src="{% static 'img/login/tabito.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, saludando con el pulgar arriba">
+    <div class="prod-bienvenida-globo">
+      <h1 id="prodSaludo">¡Hola, {{ user.first_name|default:user.get_nombre_completo }}!</h1>
+      <p>Bienvenido a tu espacio de productor. ¿Qué necesitás hacer hoy?</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-      <a href="{% url 'turnos:registros_historicos' %}" class="btn btn-secondary-soltat d-inline-flex align-items-center gap-2 py-2 px-3 shadow-sm">
-        <i class="bi bi-clock-history"></i> Historial
-      </a>
-      {% if not cumplimiento.bloqueado %}
-      <a href="{% url 'turnos:solicitar_turno' %}" class="btn btn-primary-soltat d-inline-flex align-items-center gap-2 py-2 px-3 shadow-sm">
-        <i class="bi bi-calendar2-plus-fill"></i> Solicitar Turno
-      </a>
-      {% endif %}
-    </div>
-  </div>
+    <div class="prod-bienvenida-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+  </section>
 
-  <div class="row g-3 mb-4">
-    <div class="col-md-6">{% include 'turnos/_cumplimiento.html' %}</div>
-    <div class="col-md-6">{% include 'turnos/_cupos.html' %}</div>
-  </div>
-
-  {% if not turnos %}
-    <div class="card-soltat p-5 text-center shadow-sm" style="border: 2px dashed var(--color-border); border-radius: 16px;">
-      <i class="bi bi-calendar2-x fs-1" style="color: var(--color-primary);"></i>
-      <h2 class="h5 mt-3">No tiene turnos activos</h2>
-      <p class="text-muted small mb-0">Para pedir un turno presione «Solicitar Turno».</p>
+  <!-- =====================================================================
+       Tarjetas de resumen (solo datos que ya entrega el sistema)
+       ===================================================================== -->
+  <section class="prod-resumen" aria-label="Resumen">
+    <!-- Turnos activos: total de la lista de turnos activos -->
+    <div class="prod-dato">
+      <i class="bi bi-calendar2-week prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-valor">{{ page_obj.paginator.count }}</span>
+        <span class="prod-dato-titulo">Turno{{ page_obj.paginator.count|pluralize }} activo{{ page_obj.paginator.count|pluralize }}</span>
+        <span class="prod-dato-sub">Pendientes, confirmados y en playa</span>
+      </div>
     </div>
-  {% else %}
-    <div class="card-soltat p-0 overflow-hidden shadow-sm">
-      <div class="table-responsive">
-        <table class="table table-soltat align-middle mb-0">
-          <thead>
-            <tr>
-              <th>Código</th>
-              <th>Empresa</th>
-              <th>Fecha, horario y duración</th>
-              <th>Corte</th>
-              <th class="text-end">Kilos</th>
-              <th class="text-center">Estado</th>
-              <th class="clima-cell">Recomendación Climática</th>
-              <th class="text-end">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
+
+    <!-- Próximo turno con fecha: la lista ya viene ordenada por fecha desde el sistema
+         (los que esperan fecha van primero, por eso se toma el primer grupo con fecha). -->
+    {% regroup page_obj.paginator.object_list by fecha_entrega as por_fecha %}
+    {% with g0=por_fecha.0 g1=por_fecha.1 %}
+    {% if g0.grouper %}{% with prox=g0.list.0 %}{% include 'turnos/_proximo_turno.html' %}{% endwith %}
+    {% elif g1.grouper %}{% with prox=g1.list.0 %}{% include 'turnos/_proximo_turno.html' %}{% endwith %}
+    {% else %}
+    <div class="prod-dato prod-dato-dorado">
+      <i class="bi bi-calendar-event prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Próximo turno</span>
+        <span class="prod-dato-sub">{% if page_obj.paginator.count %}Sus turnos esperan la confirmación de fecha y horario.{% else %}No tiene turnos con fecha asignada.{% endif %}</span>
+      </div>
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    <!-- Nivel de cumplimiento -->
+    <div class="prod-dato prod-dato-cumplimiento nivel-{{ cumplimiento.nivel|lower }}">
+      <i class="bi {% if cumplimiento.nivel == 'BUENO' %}bi-shield-check{% elif cumplimiento.bloqueado %}bi-shield-lock{% else %}bi-shield-exclamation{% endif %} prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Cumplimiento: {{ cumplimiento.nivel_display }}</span>
+        <span class="prod-dato-sub">
+          {% if cumplimiento.bloqueado %}Solicitudes bloqueadas hasta el {{ cumplimiento.bloqueado_hasta|date:"d/m/Y" }}
+          {% elif cumplimiento.cantidad %}{{ cumplimiento.cantidad }} incumplimiento{{ cumplimiento.cantidad|pluralize }} en los últimos {{ cumplimiento.ventana_dias }} días
+          {% else %}Sin incumplimientos en los últimos {{ cumplimiento.ventana_dias }} días{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- Acceso destacado al formulario existente de solicitud -->
+    {% if not cumplimiento.bloqueado %}
+    <a class="prod-cta" href="{% url 'turnos:solicitar_turno' %}">
+      <i class="bi bi-calendar2-plus prod-cta-icono" aria-hidden="true"></i>
+      <span>Solicitar<br>un nuevo turno</span>
+      <i class="bi bi-arrow-right prod-cta-flecha" aria-hidden="true"></i>
+    </a>
+    {% else %}
+    <div class="prod-cta prod-cta-bloqueado" role="note">
+      <i class="bi bi-lock prod-cta-icono" aria-hidden="true"></i>
+      <span>Por ahora solo el recorredor de su empresa puede asignarle turnos</span>
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="row g-4">
+    <!-- ===================================================================
+         Mis próximos turnos: una tarjeta por turno
+         =================================================================== -->
+    <section class="col-lg-8" aria-labelledby="prodTituloTurnos">
+      <div class="prod-bloque">
+        <div class="prod-bloque-cabecera">
+          <h2 id="prodTituloTurnos"><i class="bi bi-calendar-check" aria-hidden="true"></i> Mis próximos turnos</h2>
+          <a href="{% url 'turnos:registros_historicos' %}" class="prod-enlace"><i class="bi bi-clock-history" aria-hidden="true"></i> Ver historial</a>
+        </div>
+
+        {% if not turnos %}
+          <div class="prod-vacio">
+            <img src="{% static 'img/login/tabito.webp' %}" alt="" aria-hidden="true">
+            <div>
+              <h3>No tiene turnos activos</h3>
+              <p>{% if cumplimiento.bloqueado %}Cuando el recorredor le asigne un turno, lo va a ver acá.{% else %}Para pedir un turno presione «Solicitar un nuevo turno».{% endif %}</p>
+            </div>
+          </div>
+        {% else %}
+          <div class="prod-turnos">
             {% for t in turnos %}
-            <tr>
-              <td><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace fw-bold text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-              <td>{{ t.empresa.nombre }}</td>
-              <td>
+            <article class="prod-turno prod-turno-{{ t.estado|lower }}" aria-labelledby="turno-{{ t.id }}">
+              <!-- Fecha -->
+              <div class="prod-turno-fecha">
                 {% if t.fecha_entrega %}
-                  <span class="tabular-nums fw-bold">{{ t.fecha_entrega|date:"d/m/Y" }}</span>
-                  <span class="d-block text-muted small"><i class="bi bi-clock me-1"></i>{{ t.horario_display }} hs · {{ t.duracion_display }}{% if t.rampa %} <span class="badge-rampa">{{ t.rampa }}</span>{% endif %}</span>
+                  <span class="dia-semana">{{ t.fecha_entrega|date:"D" }}</span>
+                  <span class="dia">{{ t.fecha_entrega|date:"d" }}</span>
+                  <span class="mes">{{ t.fecha_entrega|date:"M" }}</span>
                 {% else %}
-                  <span class="badge bg-light text-secondary border">A confirmar</span>
+                  <i class="bi bi-calendar2-range" aria-hidden="true"></i>
+                  <span class="a-confirmar">Fecha a confirmar</span>
                 {% endif %}
-              </td>
-              <td>{{ t.get_corte_tabaco_display }}</td>
-              <td class="text-end tabular-nums fw-bold">{{ t.kilos_estimados|intcomma }} kg</td>
-              <td class="text-center">
-                <span class="badge-soltat {{ t.badge_class }}">{{ t.get_estado_display }}</span>
-                {% if t.estado == 'PENDIENTE' %}<span class="d-block text-muted" style="font-size: 0.72rem;">Espera confirmación</span>{% endif %}
-              </td>
+              </div>
 
-              {# ---- Columna Recomendación Climática (solo en esta vista) ---- #}
-              <td class="clima-cell">
-                {% if t.clima_display.modo == 'pendiente_confirmacion' %}
-                  <span class="clima-badge muted">
-                    <i class="bi bi-cloud-slash"></i> Clima no disponible
-                  </span>
-                  <div class="clima-recomendacion">Clima no disponible hasta que el turno sea confirmado.</div>
+              <!-- Datos del turno -->
+              <div class="prod-turno-cuerpo">
+                <div class="prod-turno-cabecera">
+                  <h3 id="turno-{{ t.id }}" class="prod-turno-codigo">{{ t.codigo }}</h3>
+                  {% include 'turnos/_estado_turno.html' %}
+                </div>
+                {% if t.estado == 'PENDIENTE' %}<p class="prod-turno-aviso"><i class="bi bi-info-circle" aria-hidden="true"></i> Espera confirmación de la empresa</p>{% endif %}
 
-                {% elif t.clima_display.modo == 'en_playa' %}
-                  <span class="clima-badge info">
-                    <i class="bi bi-info-circle"></i> Turno en playa
-                  </span>
-                  <div class="clima-recomendacion">Información no disponible porque el turno ya se encuentra en playa.</div>
-
-                {% elif t.clima_display.modo == 'fuera_ventana' %}
-                  <span class="clima-badge muted">
-                    <i class="bi bi-calendar-x"></i> Pronóstico pendiente
-                  </span>
-                  <div class="clima-recomendacion">Disponible dentro de los 16 días previos al turno.</div>
-
-                {% elif t.clima_display.modo == 'cargando' %}
-                  <span class="clima-badge muted">
-                    <i class="bi bi-cloud-off"></i> Pronóstico no disponible
-                  </span>
-                  <div class="clima-recomendacion">No se pudo obtener el pronóstico en este momento.</div>
-
-                {% elif t.clima_display.modo == 'disponible' %}
-                  {% with d=t.clima_display.datos %}
-                    {# Badge principal: descripción del tiempo #}
-                    {% if d.precipitation_probability >= 60 or d.precipitation > 1 %}
-                      <span class="clima-badge alerta"><i class="bi bi-cloud-rain-fill"></i> {{ d.descripcion }}</span>
-                    {% elif d.precipitation_probability >= 30 %}
-                      <span class="clima-badge alerta"><i class="bi bi-cloud-drizzle-fill"></i> {{ d.descripcion }}</span>
+                <ul class="prod-turno-datos">
+                  <li><i class="bi bi-building" aria-hidden="true"></i> {{ t.empresa.nombre }}</li>
+                  <li>
+                    <i class="bi bi-clock" aria-hidden="true"></i>
+                    {% if t.fecha_entrega %}
+                      <span><strong>{{ t.fecha_entrega|date:"d/m/Y" }}</strong> · {{ t.horario_display }} hs · {{ t.duracion_display }}</span>
+                      {% if t.rampa %}<span class="badge-rampa">{{ t.rampa }}</span>{% endif %}
                     {% else %}
-                      <span class="clima-badge disponible"><i class="bi bi-sun-fill"></i> {{ d.descripcion }}</span>
+                      <span>Fecha y horario a confirmar</span>
                     {% endif %}
+                  </li>
+                  <li><i class="bi bi-layers" aria-hidden="true"></i> Corte: {{ t.get_corte_tabaco_display }}</li>
+                  <li class="prod-turno-kilos"><i class="bi bi-box-seam" aria-hidden="true"></i> <strong>{{ t.kilos_estimados|intcomma }} kg</strong></li>
+                </ul>
 
-                    {# Detalles numéricos #}
-                    <div class="clima-detalle">
-                      <span title="Temperatura"><i class="bi bi-thermometer-half"></i> {{ d.temperature_2m|default:"—" }}°C</span>
-                      <span title="Prob. lluvia"><i class="bi bi-umbrella"></i> {{ d.precipitation_probability|default:"0" }}%</span>
-                      <span title="Nubosidad"><i class="bi bi-clouds"></i> {{ d.cloud_cover|default:"0" }}%</span>
-                      {% if d.wind_gusts_10m %}
-                      <span title="Ráfagas"><i class="bi bi-wind"></i> {{ d.wind_gusts_10m }} km/h</span>
+                <!-- Recomendación climática (mismos casos que muestra el sistema) -->
+                <div class="prod-clima">
+                  <span class="prod-clima-titulo">Recomendación Climática</span>
+                  {% if t.clima_display.modo == 'pendiente_confirmacion' %}
+                    <span class="clima-badge muted"><i class="bi bi-cloud-slash" aria-hidden="true"></i> Clima no disponible</span>
+                    <span class="clima-recomendacion">Clima no disponible hasta que el turno sea confirmado.</span>
+                  {% elif t.clima_display.modo == 'en_playa' %}
+                    <span class="clima-badge info"><i class="bi bi-info-circle" aria-hidden="true"></i> Turno en playa</span>
+                    <span class="clima-recomendacion">Información no disponible porque el turno ya se encuentra en playa.</span>
+                  {% elif t.clima_display.modo == 'fuera_ventana' %}
+                    <span class="clima-badge muted"><i class="bi bi-calendar-x" aria-hidden="true"></i> Pronóstico pendiente</span>
+                    <span class="clima-recomendacion">Disponible dentro de los 16 días previos al turno.</span>
+                  {% elif t.clima_display.modo == 'cargando' %}
+                    <span class="clima-badge muted"><i class="bi bi-cloud-off" aria-hidden="true"></i> Pronóstico no disponible</span>
+                    <span class="clima-recomendacion">No se pudo obtener el pronóstico en este momento.</span>
+                  {% elif t.clima_display.modo == 'disponible' %}
+                    {% with d=t.clima_display.datos %}
+                      {% if d.precipitation_probability >= 60 or d.precipitation > 1 %}
+                        <span class="clima-badge alerta"><i class="bi bi-cloud-rain-fill" aria-hidden="true"></i> {{ d.descripcion }}</span>
+                      {% elif d.precipitation_probability >= 30 %}
+                        <span class="clima-badge alerta"><i class="bi bi-cloud-drizzle-fill" aria-hidden="true"></i> {{ d.descripcion }}</span>
+                      {% else %}
+                        <span class="clima-badge disponible"><i class="bi bi-sun-fill" aria-hidden="true"></i> {{ d.descripcion }}</span>
                       {% endif %}
-                    </div>
-
-                    {# Recomendación operativa #}
-                    <div class="clima-recomendacion">{{ d.recomendacion }}</div>
-                  {% endwith %}
-
-                {% else %}
-                  <span class="clima-badge muted"><i class="bi bi-dash-circle"></i> No aplica</span>
-                {% endif %}
-              </td>
-              {# ---- Fin columna climática ---- #}
-
-              <td class="text-end">
-                <div class="d-flex justify-content-end gap-2">
-                  <a href="{% url 'turnos:comprobante' t.codigo %}" class="btn btn-sm btn-outline-soltat">
-                    {% if t.estado == 'DESCARGADO' %}
-                      <i class="bi bi-file-earmark-check me-1"></i>Comprobante
-                    {% else %}
-                      <i class="bi bi-eye me-1"></i>Ver turno
-                    {% endif %}
-                  </a>
-                  {% if t.estado == 'PENDIENTE' or t.estado == 'CONFIRMADO' %}
-                  <a href="{% url 'turnos:cancelar_turno' t.id %}" class="btn btn-sm btn-outline-danger">
-                    <i class="bi bi-x-circle me-1"></i>Cancelar
-                  </a>
+                      <span class="clima-detalle">
+                        <span title="Temperatura"><i class="bi bi-thermometer-half" aria-hidden="true"></i> {{ d.temperature_2m|default:"—" }}°C</span>
+                        <span title="Probabilidad de lluvia"><i class="bi bi-umbrella" aria-hidden="true"></i> {{ d.precipitation_probability|default:"0" }}%</span>
+                        <span title="Nubosidad"><i class="bi bi-clouds" aria-hidden="true"></i> {{ d.cloud_cover|default:"0" }}%</span>
+                        {% if d.wind_gusts_10m %}<span title="Ráfagas"><i class="bi bi-wind" aria-hidden="true"></i> {{ d.wind_gusts_10m }} km/h</span>{% endif %}
+                      </span>
+                      <span class="clima-recomendacion">{{ d.recomendacion }}</span>
+                    {% endwith %}
+                  {% else %}
+                    <span class="clima-badge muted"><i class="bi bi-dash-circle" aria-hidden="true"></i> No aplica</span>
                   {% endif %}
                 </div>
-              </td>
-            </tr>
+              </div>
+
+              <!-- Acciones (mismas condiciones que antes) -->
+              <div class="prod-turno-acciones">
+                <a href="{% url 'turnos:comprobante' t.codigo %}" class="prod-btn prod-btn-ver">
+                  {% if t.estado == 'DESCARGADO' %}
+                    <i class="bi bi-file-earmark-check" aria-hidden="true"></i> Comprobante
+                  {% else %}
+                    <i class="bi bi-eye" aria-hidden="true"></i> Ver turno
+                  {% endif %}
+                </a>
+                {% if t.estado == 'PENDIENTE' or t.estado == 'CONFIRMADO' %}
+                <a href="{% url 'turnos:cancelar_turno' t.id %}" class="prod-btn prod-btn-cancelar">
+                  <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
+                </a>
+                {% endif %}
+              </div>
+            </article>
             {% endfor %}
-          </tbody>
-        </table>
+          </div>
+          {% include 'turnos/_paginacion.html' with page_obj=page_obj %}
+        {% endif %}
       </div>
-      {% include 'turnos/_paginacion.html' with page_obj=page_obj %}
-    </div>
-  {% endif %}
+    </section>
+
+    <!-- ===================================================================
+         Columna lateral: cupos, cumplimiento y consejo de Tabito
+         =================================================================== -->
+    <aside class="col-lg-4 d-flex flex-column gap-4" aria-label="Cupos y avisos">
+      {% include 'turnos/_cupos.html' %}
+
+      {% if cumplimiento.nivel != 'BUENO' %}
+        {% include 'turnos/_cumplimiento.html' %}
+      {% endif %}
+
+      <div class="prod-consejo" role="note">
+        <img src="{% static 'img/login/tabito.webp' %}" alt="" aria-hidden="true">
+        <div>
+          <strong><i class="bi bi-lightbulb" aria-hidden="true"></i> ¡Recordá!</strong>
+          <p>Revisá la fecha, el horario y la rampa asignada antes de acercarte al centro de acopio.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
 </div>
 {% endblock %}

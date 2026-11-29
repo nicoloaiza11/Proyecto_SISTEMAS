@@ -3,18 +3,19 @@
   Cupos de temporada del productor por empresa.
   Requiere: cupos (lista de services.resumen_cupos)
 {% endcomment %}
-<div class="card-soltat p-3 shadow-sm h-100">
-  <span class="text-muted text-uppercase fw-bold d-block mb-2" style="font-size: 0.68rem; letter-spacing: 0.08em;">Cupo de temporada</span>
+<div class="card-soltat prod-cupos p-3 shadow-sm h-100">
+  <h2 class="prod-cupos-titulo"><i class="bi bi-house-door" aria-hidden="true"></i> Cupo de temporada</h2>
   {% for c in cupos %}
-    <div class="mb-2">
-      <div class="d-flex justify-content-between small">
-        <strong class="text-dark">{{ c.empresa.nombre }}</strong>
-        <span class="tabular-nums">{{ c.remanente|intcomma }} kg disponibles</span>
+    <div class="prod-cupo">
+      <div class="prod-cupo-fila">
+        <strong>{{ c.empresa.nombre }}</strong>
+        <span class="prod-cupo-disponible tabular-nums">{{ c.remanente|intcomma }} kg disponibles</span>
       </div>
-      <div class="progress" style="height: 6px;" role="progressbar" aria-valuenow="{{ c.porcentaje }}" aria-valuemin="0" aria-valuemax="100">
-        <div class="progress-bar" style="width: {{ c.porcentaje }}%; background-color: var(--color-primary);"></div>
+      <div class="progress prod-cupo-barra" role="progressbar" aria-label="Cupo usado con {{ c.empresa.nombre }}"
+        aria-valuenow="{{ c.porcentaje }}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="{{ c.porcentaje }} % usado">
+        <div class="progress-bar" style="width: {{ c.porcentaje }}%;"></div>
       </div>
-      <span class="text-muted" style="font-size: 0.72rem;">{{ c.usados|intcomma }} de {{ c.cupo_maximo|intcomma }} kg usados</span>
+      <span class="prod-cupo-usados tabular-nums">{{ c.usados|intcomma }} de {{ c.cupo_maximo|intcomma }} kg usados · {{ c.porcentaje }} %</span>
     </div>
   {% empty %}
     <p class="small text-muted mb-0">No tiene cupo asignado con ninguna empresa. Consulte con el recorredor.</p>
