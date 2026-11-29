@@ -30,7 +30,7 @@
 
   <div class="card-soltat p-0 overflow-hidden shadow-sm">
     <div class="table-responsive">
-      <table class="table table-soltat align-middle mb-0">
+      <table class="table table-soltat prod-tabla-tarjetas align-middle mb-0">
         <thead>
           <tr>
             <th>Código</th>
@@ -46,27 +46,27 @@
         <tbody>
           {% for t in turnos %}
           <tr>
-            <td><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace fw-bold text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-            <td>{{ t.empresa.nombre }}</td>
-            <td>
+            <td data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace fw-bold text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
+            <td data-label="Empresa">{{ t.empresa.nombre }}</td>
+            <td data-label="Fecha y horario">
               {% if t.fecha_entrega %}
                 <span class="tabular-nums">{{ t.fecha_entrega|date:"d/m/Y" }}</span> <span class="text-muted small">· {{ t.horario_display }}</span>{% if t.rampa %} <span class="badge-rampa">{{ t.rampa }}</span>{% endif %}
               {% else %}
                 <span class="badge bg-light text-secondary border">A confirmar</span>
               {% endif %}
             </td>
-            <td>{{ t.get_corte_tabaco_display }}</td>
-            <td class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }} kg</td>
-            <td class="text-end tabular-nums">
+            <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+            <td data-label="Estimados" class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }} kg</td>
+            <td data-label="Reales" class="text-end tabular-nums">
               {% if t.kilos_reales is not None %}{{ t.kilos_reales|intcomma }} kg
                 <span class="d-block text-muted" style="font-size: 0.72rem;">{{ t.desvio_pct|floatformat:1 }} %</span>
               {% else %}—{% endif %}
             </td>
-            <td class="text-center">
-              <span class="badge-soltat {{ t.badge_class }}">{{ t.get_estado_display }}</span>
+            <td data-label="Estado" class="text-center">
+              {% include 'turnos/_estado_turno.html' %}
               {% if t.cancelado_por_ausencia %}<span class="d-block text-muted" style="font-size: 0.72rem;">Por ausencia</span>{% endif %}
             </td>
-            <td class="text-end">
+            <td data-label="Comprobante" class="text-end">
               {% if t.estado == 'DESCARGADO' %}
                 <a href="{% url 'turnos:comprobante' t.codigo %}" class="btn btn-sm btn-outline-soltat">
                   <i class="bi bi-file-earmark-check me-1"></i>Comprobante
@@ -79,7 +79,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="8" class="text-center text-muted py-4">No hay turnos para mostrar.</td></tr>
+          <tr><td colspan="8" class="prod-td-vacia text-center text-muted py-4">No hay turnos para mostrar.</td></tr>
           {% endfor %}
         </tbody>
       </table>

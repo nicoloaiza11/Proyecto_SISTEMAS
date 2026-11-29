@@ -79,7 +79,7 @@
 
   <div class="card-soltat p-0 overflow-hidden shadow-sm">
     <div class="table-responsive">
-      <table class="table table-soltat align-middle mb-0">
+      <table class="table table-soltat prod-tabla-tarjetas align-middle mb-0">
         <thead>
           <tr>
             <th>Código</th><th>Empresa</th><th>Fecha</th><th>Corte</th>
@@ -90,17 +90,17 @@
         <tbody>
           {% for t in descargados %}
           <tr>
-            <td><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-            <td>{{ t.empresa.nombre }}</td>
-            <td class="tabular-nums">{{ t.fecha_entrega|date:"d/m/Y" }}</td>
-            <td>{{ t.get_corte_tabaco_display }}</td>
-            <td class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }}</td>
-            <td class="text-end tabular-nums">{{ t.kilos_reales|intcomma }}</td>
-            <td class="text-end tabular-nums">{{ t.desvio_pct|floatformat:1 }} %</td>
-            <td class="text-end tabular-nums">{{ t.calcular_tiempo_espera|default:"—" }} min</td>
+            <td data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
+            <td data-label="Empresa">{{ t.empresa.nombre }}</td>
+            <td data-label="Fecha" class="tabular-nums">{{ t.fecha_entrega|date:"d/m/Y" }}</td>
+            <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+            <td data-label="Estimados" class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }}</td>
+            <td data-label="Reales" class="text-end tabular-nums">{{ t.kilos_reales|intcomma }}</td>
+            <td data-label="Desvío" class="text-end tabular-nums">{{ t.desvio_pct|floatformat:1 }} %</td>
+            <td data-label="Espera en planta" class="text-end tabular-nums">{{ t.calcular_tiempo_espera|default:"—" }} min</td>
           </tr>
           {% empty %}
-          <tr><td colspan="8" class="text-center text-muted py-4">Todavía no tiene entregas descargadas.</td></tr>
+          <tr><td colspan="8" class="prod-td-vacia text-center text-muted py-4">Todavía no tiene entregas descargadas.</td></tr>
           {% endfor %}
         </tbody>
       </table>

@@ -1,0 +1,13 @@
+{% comment %}
+  Etiqueta de estado de un turno para el portal del productor: color suave,
+  ícono y texto (el estado nunca se comunica solo con el color).
+  Requiere: t (Turno). Usa el texto del estado que entrega el sistema.
+{% endcomment %}
+<span class="prod-estado prod-estado-{{ t.estado|lower }}">
+  {% if t.estado == 'PENDIENTE' %}<i class="bi bi-hourglass-split" aria-hidden="true"></i>
+  {% elif t.estado == 'CONFIRMADO' %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+  {% elif t.estado == 'EN_PLAYA' %}<i class="bi bi-truck" aria-hidden="true"></i>
+  {% elif t.estado == 'DESCARGADO' %}<i class="bi bi-check2-all" aria-hidden="true"></i>
+  {% else %}<i class="bi bi-x-circle-fill" aria-hidden="true"></i>{% endif %}
+  {{ t.get_estado_display }}
+</span>
