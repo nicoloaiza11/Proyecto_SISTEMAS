@@ -1140,3 +1140,14 @@ body.hide-proto-markers .proto-only-inline {
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* Código QR del comprobante (ingreso a playa) */
+.qr-ingreso { background-color: var(--color-surface-warm); border: 1px solid var(--color-border); }
+.qr-ingreso-codigo { width: 132px; flex-shrink: 0; padding: 6px; background: #fff; border-radius: 8px; border: 1px solid var(--color-border); }
+.qr-ingreso-codigo .qr-svg { display: block; width: 100%; height: auto; }
+@media print {
+  .qr-ingreso-codigo { width: 30mm; }
+}
+.lector-qr { width: 100%; max-width: 420px; margin: 0 auto; border-radius: 8px; overflow: hidden; }
+.verificacion-datos dt { font-weight: 600; color: #6b7377; font-size: 0.85rem; }
+.verificacion-datos dd { margin-bottom: 0.5rem; }

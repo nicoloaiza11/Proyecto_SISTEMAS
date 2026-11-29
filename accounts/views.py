@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import LoginForm
 
@@ -23,6 +24,10 @@ def login_view(request):
             user = form.cleaned_data['user']
             login(request, user)
             messages.success(request, f'Bienvenido/a {user.get_nombre_completo()} al sistema SOLTAT.')
+            # Volver a la verificación del QR si se llegó desde ahí (ver turnos.views.verificar_ingreso_view).
+            siguiente = request.session.pop('volver_despues_del_login', '')
+            if siguiente and url_has_allowed_host_and_scheme(siguiente, allowed_hosts={request.get_host()}):
+                return redirect(siguiente)
             return redirect('login_redirect')
     else:
         form = LoginForm()

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Escanear QR{% endblock %}
+
+{% block content %}
+<div class="container pb-5" style="max-width: 720px;">
+  <div class="mb-4">
+    <span class="section-eyebrow"><i class="bi bi-qr-code-scan me-1"></i> Operador · Garita</span>
+    <h1 class="h2 mb-1">Escanear QR del comprobante</h1>
+    <p class="text-muted small mb-0">
+      Apunte la cámara al código QR del comprobante. Se abrirán los datos del turno para verificarlos;
+      el ingreso se registra solo cuando usted presiona «Registrar ingreso».
+    </p>
+  </div>
+
+  <div id="escaner-qr" class="card-soltat p-3 p-sm-4 shadow-sm mb-4"
+       data-url-verificacion="{% url 'turnos:verificar_ingreso' token='TOKEN' %}"
+       data-url-buscar="{% url 'turnos:escanear_qr' %}"
+       data-lib-cdn="{{ libreria_qr.cdn }}"
+       data-lib-integridad="{{ libreria_qr.integridad }}"
+       data-lib-local="{{ libreria_qr.local }}">
+    <div id="lector-qr" class="lector-qr"></div>
+    <div id="estado-camara" class="small text-muted mt-2" role="status" aria-live="polite"></div>
+
+    <div id="selector-camara-caja" class="mt-3 d-none">
+      <label for="selector-camara" class="form-label small fw-bold mb-1">Cámara</label>
+      <select id="selector-camara" class="form-select"></select>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="button" id="btn-iniciar" class="btn btn-primary-soltat">
+        <i class="bi bi-camera-video me-1"></i> Activar cámara
+      </button>
+      <button type="button" id="btn-detener" class="btn btn-outline-soltat d-none">
+        <i class="bi bi-stop-circle me-1"></i> Detener
+      </button>
+    </div>
+  </div>
+
+  <div class="card-soltat p-3 p-sm-4 shadow-sm">
+    <h2 class="h6 fw-bold mb-1"><i class="bi bi-keyboard me-1"></i> ¿No funciona la cámara?</h2>
+    <p class="small text-muted mb-3">Escriba el código único del turno que figura en el comprobante.</p>
+    <form method="get" class="d-flex flex-column flex-sm-row gap-2">
+      <input type="text" name="codigo" value="{{ codigo }}" class="form-control form-control-lg text-uppercase font-monospace"
+             placeholder="Ej. SLT-20261129-AB12" autocomplete="off" required>
+      <button class="btn btn-outline-soltat btn-lg"><i class="bi bi-search me-1"></i> Buscar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{# La librería html5-qrcode la carga escaner_qr.js (CDN con integridad y copia local de respaldo). #}
+<script src="{% static 'js/escaner_qr.js' %}"></script>
+{% endblock %}

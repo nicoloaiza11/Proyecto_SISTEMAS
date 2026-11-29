@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timedelta
 
 from django.contrib import messages
@@ -13,7 +14,7 @@ from accounts.decorators import (
     empresa_required, operador_required, productor_required, recorredor_required,
 )
 from accounts.models import EmpresaAcopio
-from . import graficos, services
+from . import graficos, qr, services
 from . import weather as weather_service
 from .choices import CorteTabaco, EstadoTurno
 from .forms import AsignarTurnoForm, CancelacionForm, ConvocatoriaForm, SolicitudTurnoForm
@@ -222,6 +223,8 @@ def comprobante_view(request, codigo):
         raise Http404
     return render(request, 'turnos/comprobante.html', {
         'turno': turno,
+        # QR para registrar el ingreso a playa (siempre el mismo para el turno).
+        'qr_ingreso': qr.qr_svg(qr.url_verificacion(turno, request)),
         'comprobante': getattr(turno, 'comprobante', None),
         'registro': getattr(turno, 'registro_operador', None),
     })
@@ -419,6 +422,80 @@ def registrar_pesaje_view(request, turno_id):
     except services.TurnoError as error:
         messages.error(request, str(error))
     return redirect(_volver(request, reverse('turnos:panel_operador')))
+
+
+# ---------------------------------------------------------------------------
+# Ingreso a playa con código QR (solo operador)
+# ---------------------------------------------------------------------------
+def _turno_por_token(token):
+    try:
+        return Turno.objects.select_related(
+            'empresa', 'productor', 'rampa', 'ingreso_registrado_por',
+        ).get(token_qr=uuid.UUID(str(token)))
+    except (ValueError, Turno.DoesNotExist):
+        return None
+
+
+@operador_required
+def escanear_qr_view(request):
+    """
+    Pantalla del operador para leer el QR con la cámara. También acepta el
+    código del turno escrito a mano. Leer el QR solo abre la verificación.
+    """
+    codigo = (request.GET.get('codigo') or '').strip()
+    if codigo:
+        turno = Turno.objects.filter(codigo__iexact=codigo).first()
+        if turno:
+            return redirect('turnos:verificar_ingreso', token=turno.token_qr)
+        messages.error(request, f'No existe un turno con el código {codigo}.')
+    return render(request, 'turnos/escanear_qr.html', {
+        'codigo': codigo,
+        'libreria_qr': qr.libreria_lector(),
+    })
+
+
+def verificar_ingreso_view(request, token):
+    """
+    Se abre al leer el QR del comprobante. Muestra los datos del turno para
+    verificarlos; el ingreso se registra solo con el botón «Registrar ingreso».
+    """
+    if not request.user.is_authenticated:
+        # Al escanear con la cámara del celular, después del login se vuelve acá.
+        request.session['volver_despues_del_login'] = request.get_full_path()
+        messages.info(request, 'Inicie sesión como operador para verificar el turno.')
+        return redirect('login')
+    if not request.user.es_operador:
+        messages.warning(request, 'Solo el operador del centro de acopio puede registrar ingresos con el código QR.')
+        return redirect('login_redirect')
+    request.perfil = request.user.perfil
+
+    turno = _turno_por_token(token)
+    if turno is None:
+        return render(request, 'turnos/verificar_ingreso.html', {'qr_invalido': True}, status=404)
+
+    if request.method == 'POST':
+        try:
+            request.perfil.registrar_ingreso_garita(
+                turno, patente_vehiculo=request.POST.get('patente_vehiculo'),
+            )
+        except services.TurnoError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f'Ingreso a playa registrado para {turno.codigo}.')
+        return redirect('turnos:verificar_ingreso', token=turno.token_qr)
+
+    try:
+        services.validar_ingreso(turno)
+        motivo = ''
+    except services.TurnoError as error:
+        motivo = str(error)
+    return render(request, 'turnos/verificar_ingreso.html', {
+        'turno': turno,
+        'puede_registrar': not motivo,
+        'motivo': motivo,
+        'falta_patente': not (turno.patente_vehiculo or '').strip(),
+        'ingreso_registrado': services.texto_ingreso_registrado(turno) if turno.hora_arribo_playa else '',
+    })
 
 
 # ---------------------------------------------------------------------------

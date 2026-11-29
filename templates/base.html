@@ -71,6 +71,8 @@
             {% elif user.es_operador %}
             <li class="nav-item"><a class="nav-link {% if rn == 'panel_operador' %}active{% endif %}"
                 href="{% url 'turnos:panel_operador' %}"><i class="bi bi-truck me-1"></i> Garita y Báscula</a></li>
+            <li class="nav-item"><a class="nav-link {% if rn == 'escanear_qr' or rn == 'verificar_ingreso' %}active{% endif %}"
+                href="{% url 'turnos:escanear_qr' %}"><i class="bi bi-qr-code-scan me-1"></i> Escanear QR</a></li>
             {% elif user.es_empresa %}
             <li class="nav-item"><a class="nav-link {% if rn == 'panel_empresa' %}active{% endif %}"
                 href="{% url 'turnos:panel_empresa' %}"><i class="bi bi-layout-wtf me-1"></i> Ocupación y

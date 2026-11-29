@@ -147,6 +147,15 @@ MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # ---------------------------------------------------------------------------
+# Dirección pública del sistema (para el código QR del comprobante)
+# ---------------------------------------------------------------------------
+# En producción: SOLTAT_URL_PUBLICA=https://dominio-del-sistema (solo el dominio,
+# con https://). Si falta el esquema se asume https:// y si trae una ruta se usa
+# solo el dominio. Si está vacía (desarrollo local), el QR usa la dirección con
+# la que se abrió el comprobante. `python manage.py check` avisa si está mal.
+SOLTAT_URL_PUBLICA = os.environ.get('SOLTAT_URL_PUBLICA', '').strip()
+
+# ---------------------------------------------------------------------------
 # WhatsApp Cloud API Oficial de Meta (Envío automático de notificaciones)
 # ---------------------------------------------------------------------------
 WHATSAPP_PHONE_NUMBER_ID = os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '').strip()
