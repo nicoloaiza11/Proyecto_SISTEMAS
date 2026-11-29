@@ -36,7 +36,11 @@ FRANJAS = [valor for valor, _ in FRANJAS_HORARIAS]
 def crear_usuario(modelo, username, password, cuit_dni, **datos):
     existente = Usuario.objects.filter(username=username).first()
     if existente:
-        return existente.perfil
+        perfil = existente.perfil
+        if 'telefono' in datos and perfil.telefono != datos['telefono']:
+            perfil.telefono = datos['telefono']
+            perfil.save(update_fields=['telefono'])
+        return perfil
     return modelo.objects.create_user(username=username, password=password, cuit_dni=cuit_dni, **datos)
 
 
@@ -60,13 +64,13 @@ class Command(BaseCommand):
 
         empresas = [
             crear_usuario(EmpresaAcopio, 'cooperativa', 'empresa123', '30554433221',
-                          nombre='Cooperativa de Tabacaleros de Jujuy', telefono='+54 388 4220000',
+                          nombre='Cooperativa de Tabacaleros de Jujuy', telefono='+54 9 3885 72-5204',
                           capacidad_diaria_kg=250_000, capacidad_franja_kg=40_000),
             crear_usuario(EmpresaAcopio, 'allianceone', 'empresa123', '30665544332',
-                          nombre='Alliance One Tobacco Argentina', telefono='+54 388 4230000',
+                          nombre='Alliance One Tobacco Argentina', telefono='+54 9 3885 72-5204',
                           capacidad_diaria_kg=220_000, capacidad_franja_kg=35_000),
             crear_usuario(EmpresaAcopio, 'massalin', 'empresa123', '30776655443',
-                          nombre='Massalin Particulares', telefono='+54 388 4240000',
+                          nombre='Massalin Particulares', telefono='+54 9 3885 72-5204',
                           capacidad_diaria_kg=200_000, capacidad_franja_kg=30_000),
         ]
         coop, alliance, massalin = empresas
@@ -85,7 +89,7 @@ class Command(BaseCommand):
 
         recorredores = [
             crear_usuario(Recorredor, f'recorredor{i}', 'recorredor123', f'2011111111{i}',
-                          first_name=nombre, last_name=apellido, telefono=f'+54 388 450000{i}',
+                          first_name=nombre, last_name=apellido, telefono='+54 9 3883 10-1134',
                           empresa_asignada=empresa)
             for i, (nombre, apellido, empresa) in enumerate([
                 ('Marcos', 'Quispe', coop), ('Lucía', 'Fernández', alliance), ('Diego', 'Cruz', massalin),
@@ -94,16 +98,16 @@ class Command(BaseCommand):
         rec_coop, rec_alliance, rec_massalin = recorredores
 
         operador = crear_usuario(OperadorAcopio, 'operador', 'operador123', '20222222222',
-                                 first_name='Operador', last_name='Garita Perico', telefono='+54 388 4600000')
+                                 first_name='Operador', last_name='Garita Perico', telefono='+54 9 3885 72-5204')
 
         productores = [
             crear_usuario(Productor, uname, 'productor123', cuit, first_name=nombre, last_name=apellido,
                           telefono=tel, email=f'{uname}@soltat.com.ar')
             for uname, cuit, nombre, apellido, tel in [
-                ('productor', '20345678901', 'Juan', 'Pérez (Finca La Tabacalera)', '+54 388 4912345'),
-                ('productor2', '20287654321', 'Rosa', 'Mamani (Valle de Los Perales)', '+54 388 4219988'),
-                ('productor3', '20312233445', 'Carlos', 'Gutiérrez (San Isidro)', '+54 388 4332211'),
-                ('productor4', '27298877663', 'Ana', 'Ríos (Finca El Ceibal)', '+54 388 4776655'),
+                ('productor', '20345678901', 'Juan', 'Pérez (Finca La Tabacalera)', '+54 9 3885 31-3935'),
+                ('productor2', '20287654321', 'Rosa', 'Mamani (Valle de Los Perales)', '+54 9 3887 55-7021'),
+                ('productor3', '20312233445', 'Carlos', 'Gutiérrez (San Isidro)', ''),
+                ('productor4', '27298877663', 'Ana', 'Ríos (Finca El Ceibal)', ''),
             ]
         ]
         bueno, regular, bloqueado, bueno2 = productores

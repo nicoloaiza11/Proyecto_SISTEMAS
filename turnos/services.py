@@ -36,7 +36,7 @@ from .choices import (
     horario_de_minuto, texto_duracion,
 )
 from .models import ORDEN_RECIENTES, Comprobante, CupoProductor, OcupacionRampa, Rampa, RegistroOperador, Turno
-from .whatsapp import armar_aviso
+from .whatsapp import armar_aviso, normalizar_telefono
 
 
 # ---------------------------------------------------------------------------
@@ -991,7 +991,11 @@ def enviar_aviso(empresa, corte_tabaco, kilos, mensaje='') -> list:
     )
     if (mensaje or '').strip():
         texto += f' {mensaje.strip()}'
-    productores = Productor.objects.filter(cupos__recorredor__empresa_asignada=empresa).distinct()
+    productores = (
+        Productor.objects.filter(cupos__recorredor__empresa_asignada=empresa)
+        .exclude(telefono='')
+        .distinct()
+    )
     return [armar_aviso(p, texto) for p in productores]
 
 
@@ -1003,9 +1007,13 @@ def _promedio(valores):
     return round(sum(valores) / len(valores), 1) if valores else None
 
 
-def rendimiento_productor(productor) -> dict:
+def rendimiento_productor(productor, dias=None) -> dict:
     hoy = _hoy()
-    turnos = list(productor.turnos.select_related('empresa').order_by(*ORDEN_RECIENTES))
+    turnos_qs = productor.turnos.select_related('empresa').order_by(*ORDEN_RECIENTES)
+    if dias:
+        desde = hoy - timedelta(days=dias)
+        turnos_qs = turnos_qs.filter(fecha_entrega__gte=desde)
+    turnos = list(turnos_qs)
     descargados = [t for t in turnos if t.estado == EstadoTurno.DESCARGADO]
     # Turnos que debían presentarse: los que llegaron a playa y los confirmados vencidos.
     presentados = [t for t in turnos if t.estado in (EstadoTurno.EN_PLAYA, EstadoTurno.DESCARGADO)]

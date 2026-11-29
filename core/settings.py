@@ -146,3 +146,17 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# ---------------------------------------------------------------------------
+# WhatsApp Cloud API Oficial de Meta (Envío automático de notificaciones)
+# ---------------------------------------------------------------------------
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '').strip()
+WHATSAPP_ACCESS_TOKEN = os.environ.get('WHATSAPP_ACCESS_TOKEN', '').strip()
+WHATSAPP_API_VERSION = os.environ.get('WHATSAPP_API_VERSION', 'v21.0').strip() or 'v21.0'
+WHATSAPP_AUTO_SEND = os.environ.get('WHATSAPP_AUTO_SEND', 'True').lower() in ('true', '1', 'yes')
+WHATSAPP_TIMEOUT = int(os.environ.get('WHATSAPP_TIMEOUT', '5') or 5)
+# Plantilla opcional en Meta para enviar avisos sin que el destinatario inicie conversación
+WHATSAPP_TEMPLATE_NAME = os.environ.get('WHATSAPP_TEMPLATE_NAME', '').strip()
+WHATSAPP_TEMPLATE_LANG = os.environ.get('WHATSAPP_TEMPLATE_LANG', 'es_AR').strip() or 'es_AR'
+
+
+

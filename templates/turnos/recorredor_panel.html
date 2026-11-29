@@ -63,6 +63,7 @@
         </tbody>
       </table>
     </div>
+    {% include 'turnos/_paginacion.html' with page_obj=page_pendientes param_name='page_pend' %}
   </div>
 
   <div class="row g-4">
@@ -97,6 +98,7 @@
             </tbody>
           </table>
         </div>
+        {% include 'turnos/_paginacion.html' with page_obj=page_confirmados param_name='page_conf' %}
       </div>
     </div>
 

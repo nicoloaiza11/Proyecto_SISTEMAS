@@ -18,7 +18,7 @@ from . import weather as weather_service
 from .choices import CorteTabaco, EstadoTurno
 from .forms import AsignarTurnoForm, CancelacionForm, ConvocatoriaForm, SolicitudTurnoForm
 from .models import ORDEN_AGENDA, ORDEN_HORARIO, ORDEN_RECIENTES, Turno
-from .whatsapp import armar_aviso
+from .whatsapp import api_configurada, armar_aviso
 
 ACTIVOS = [EstadoTurno.PENDIENTE, EstadoTurno.CONFIRMADO, EstadoTurno.EN_PLAYA]
 
@@ -46,10 +46,22 @@ def _contexto_fecha(fecha):
 
 
 def _mostrar_avisos(request, avisos, titulo, volver):
-    """Guarda los avisos de WhatsApp en la sesión y lleva a la pantalla para enviarlos."""
+    """Guarda los avisos de WhatsApp en la sesión (tras intentar el envío automático por API) y muestra el estado."""
     if not avisos:
         return redirect(volver)
-    request.session['avisos_whatsapp'] = {'titulo': titulo, 'avisos': avisos, 'volver': volver}
+    enviados_auto = sum(1 for a in avisos if a.get('enviado_automatico'))
+    if enviados_auto:
+        messages.success(
+            request,
+            f'WhatsApp Cloud API: se enviaron automáticamente {enviados_auto} mensaje(s) a los números registrados.'
+        )
+    request.session['avisos_whatsapp'] = {
+        'titulo': titulo,
+        'avisos': avisos,
+        'volver': volver,
+        'api_activa': api_configurada(),
+        'enviados_auto': enviados_auto,
+    }
     return redirect('turnos:avisos')
 
 
@@ -78,8 +90,12 @@ def mis_turnos_productor_view(request):
     for t in turnos:
         t.clima_display = weather_service.clima_display(t)
 
+    paginator = Paginator(turnos, 5)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
     return render(request, 'turnos/mis_turnos.html', {
-        'turnos': turnos,
+        'turnos': page_obj,
+        'page_obj': page_obj,
         'cumplimiento': services.evaluar_cumplimiento(productor),
         'cupos': services.resumen_cupos(productor),
     })
@@ -92,7 +108,7 @@ def registros_historicos_view(request):
     base = productor.turnos.select_related('empresa', 'rampa')
     estado = request.GET.get('estado', '')
     turnos_qs = (base.filter(estado=estado) if estado in EstadoTurno.values else base).order_by(*ORDEN_RECIENTES)
-    paginator = Paginator(turnos_qs, 10)
+    paginator = Paginator(turnos_qs, 5)
     page_obj = paginator.get_page(request.GET.get('page'))
     return render(request, 'turnos/registros_historicos.html', {
         'turnos': page_obj,
@@ -165,8 +181,24 @@ def cancelar_turno_productor_view(request, turno_id):
 
 @productor_required
 def rendimiento_productor_view(request):
-    contexto = request.perfil.consultar_rendimiento()
-    contexto['graficos'] = graficos.graficos_productor(request.perfil)
+    periodo = request.GET.get('periodo', '30')
+    if periodo == '90':
+        dias = 90
+    elif periodo == 'todo':
+        dias = None
+    else:
+        periodo = '30'
+        dias = 30
+
+    contexto = request.perfil.consultar_rendimiento(dias=dias)
+    contexto['graficos'] = graficos.graficos_productor(request.perfil, dias=dias)
+    contexto['periodo'] = periodo
+
+    # Paginación a 5 registros por página para la tabla de entregas descargadas
+    paginator = Paginator(contexto['descargados'], 5)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    contexto['descargados'] = page_obj
+    contexto['page_obj'] = page_obj
     return render(request, 'turnos/rendimiento.html', contexto)
 
 
@@ -205,14 +237,24 @@ def panel_recorredor_view(request):
     empresa = recorredor.empresa_asignada
     hoy = timezone.localdate()
     turnos = Turno.objects.filter(empresa=empresa).select_related('productor', 'rampa')
-    pendientes = list(turnos.filter(estado=EstadoTurno.PENDIENTE).order_by(*ORDEN_AGENDA))
-    for t in pendientes:
+    pendientes_lista = list(turnos.filter(estado=EstadoTurno.PENDIENTE).order_by(*ORDEN_AGENDA))
+    for t in pendientes_lista:
         t.cumplimiento = services.evaluar_cumplimiento(t.productor)
+
+    pag_pend = Paginator(pendientes_lista, 5)
+    page_pend = pag_pend.get_page(request.GET.get('page_pend'))
+
+    confirmados_qs = turnos.filter(estado=EstadoTurno.CONFIRMADO, fecha_entrega__gte=hoy).order_by(*ORDEN_AGENDA)
+    pag_conf = Paginator(confirmados_qs, 5)
+    page_conf = pag_conf.get_page(request.GET.get('page_conf'))
+
     return render(request, 'turnos/recorredor_panel.html', {
         'empresa': empresa,
-        'pendientes': pendientes,
-        'confirmados': turnos.filter(estado=EstadoTurno.CONFIRMADO, fecha_entrega__gte=hoy)
-                             .order_by(*ORDEN_AGENDA),
+        'pendientes': page_pend,
+        'page_pendientes': page_pend,
+        'total_pendientes': len(pendientes_lista),
+        'confirmados': page_conf,
+        'page_confirmados': page_conf,
         'cupos': recorredor.cupos.select_related('productor'),
     })
 
@@ -307,7 +349,7 @@ def cancelar_turno_recorredor_view(request, turno_id):
 def panel_operador_view(request):
     services.cancelar_turnos_vencidos()
     fecha = _fecha_param(request)
-    turnos = (
+    turnos_qs = (
         Turno.objects.filter(fecha_entrega=fecha)
         .exclude(estado__in=[EstadoTurno.PENDIENTE, EstadoTurno.CANCELADO])
         .select_related('empresa', 'productor', 'rampa')
@@ -315,16 +357,31 @@ def panel_operador_view(request):
     )
     empresa_id = request.GET.get('empresa', '')
     if empresa_id.isdigit():
-        turnos = turnos.filter(empresa_id=int(empresa_id))
+        turnos_qs = turnos_qs.filter(empresa_id=int(empresa_id))
+
+    en_playa = turnos_qs.filter(estado=EstadoTurno.EN_PLAYA).count()
+    por_ingresar = turnos_qs.filter(estado=EstadoTurno.CONFIRMADO).count()
+    descargados = turnos_qs.filter(estado=EstadoTurno.DESCARGADO).count()
+
+    paginator = Paginator(turnos_qs, 5)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    qs_parts = [f'fecha={fecha.isoformat()}']
+    if empresa_id:
+        qs_parts.append(f'empresa={empresa_id}')
+    querystring = '&'.join(qs_parts)
+
     return render(request, 'turnos/operador_panel.html', {
         **_contexto_fecha(fecha),
-        'turnos': turnos,
+        'turnos': page_obj,
+        'page_obj': page_obj,
+        'querystring': querystring,
         'empresas': EmpresaAcopio.objects.filter(activa=True),
         'empresa_filtro': empresa_id,
         'cortes': CorteTabaco.choices,
-        'en_playa': turnos.filter(estado=EstadoTurno.EN_PLAYA).count(),
-        'por_ingresar': turnos.filter(estado=EstadoTurno.CONFIRMADO).count(),
-        'descargados': turnos.filter(estado=EstadoTurno.DESCARGADO).count(),
+        'en_playa': en_playa,
+        'por_ingresar': por_ingresar,
+        'descargados': descargados,
         'rampas': services.ocupacion_rampas_centro(fecha),
     })
 
@@ -387,18 +444,29 @@ def panel_empresa_view(request):
             return _mostrar_avisos(request, avisos, 'Enviar la convocatoria a los productores',
                                    reverse('turnos:panel_empresa'))
 
-    turnos = (
+    turnos_qs = (
         Turno.objects.filter(empresa=empresa, fecha_entrega=fecha)
         .select_related('productor', 'rampa').order_by(*ORDEN_HORARIO, 'rampa__numero', 'id')
     )
     disponibilidad = services.consultar_disponibilidad(empresa, fecha)
+
+    periodo = request.GET.get('periodo', '30')
+    dias = 90 if periodo == '90' else 30
+
+    paginator = Paginator(turnos_qs, 5)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    querystring = f'fecha={fecha.isoformat()}&periodo={periodo}'
+
     return render(request, 'turnos/empresa_panel.html', {
         **_contexto_fecha(fecha),
         'empresa': empresa,
         'disponibilidad': disponibilidad,
-        'graficos': graficos.graficos_empresa(empresa, fecha, disponibilidad),
+        'graficos': graficos.graficos_empresa(empresa, fecha, disponibilidad, dias=dias),
         'rampas': services.ocupacion_rampas(empresa, fecha),
-        'turnos': turnos,
+        'turnos': page_obj,
+        'page_obj': page_obj,
+        'querystring': querystring,
+        'periodo': periodo,
         'pendientes': Turno.objects.filter(empresa=empresa, estado=EstadoTurno.PENDIENTE).count(),
         'form': form,
     })
@@ -410,10 +478,18 @@ def historial_empresa_view(request):
     empresa = request.perfil
     base = Turno.objects.filter(empresa=empresa).select_related('productor', 'comprobante', 'rampa')
     estado = request.GET.get('estado', '')
-    turnos = base.filter(estado=estado) if estado in EstadoTurno.values else base
+    turnos_qs = base.filter(estado=estado) if estado in EstadoTurno.values else base
+    turnos_ordenados = turnos_qs.order_by(*ORDEN_RECIENTES)
+
+    paginator = Paginator(turnos_ordenados, 5)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    querystring = f'estado={estado}' if estado else ''
+
     return render(request, 'turnos/empresa_historial.html', {
         'empresa': empresa,
-        'turnos': turnos.order_by(*ORDEN_RECIENTES),
+        'turnos': page_obj,
+        'page_obj': page_obj,
+        'querystring': querystring,
         'total_turnos': base.count(),
         'turnos_descargados': base.filter(estado=EstadoTurno.DESCARGADO).count(),
         'turnos_activos': base.filter(estado__in=ACTIVOS).count(),

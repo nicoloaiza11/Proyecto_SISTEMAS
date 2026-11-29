@@ -235,7 +235,16 @@
       },
       options: {
         interaction: { mode: 'index', intersect: false },
-        scales: { x: ejeX, y: ejeY(kg) },
+        scales: {
+          x: {
+            ...ejeX,
+            ticks: {
+              maxTicksLimit: d.etiquetas.length > 20 ? 15 : undefined,
+              maxRotation: d.etiquetas.length > 20 ? 45 : 0,
+            },
+          },
+          y: ejeY(kg),
+        },
         plugins: {
           legend: { position: 'top', align: 'end' },
           tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${kg(c.parsed.y)}` } },

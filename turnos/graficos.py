@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from django.db.models import Sum
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from .choices import CorteTabaco, EstadoTurno
 from .models import Turno
@@ -47,8 +48,13 @@ def _liquidacion(entregas) -> dict:
 # ---------------------------------------------------------------------------
 # Productor
 # ---------------------------------------------------------------------------
-def graficos_productor(productor) -> dict:
+def graficos_productor(productor, dias=None, fecha_referencia=None) -> dict:
     descargados = productor.turnos.filter(estado=EstadoTurno.DESCARGADO)
+    if dias:
+        fecha_ref = fecha_referencia or timezone.localdate()
+        desde = fecha_ref - timedelta(days=dias)
+        descargados = descargados.filter(fecha_entrega__gte=desde)
+
     entregas = list(
         descargados.select_related('empresa', 'comprobante')
         .order_by('fecha_entrega', 'hora_descarga', 'id')
@@ -71,30 +77,38 @@ def graficos_productor(productor) -> dict:
             'detalle': detalle,
             'minutos': [t.calcular_tiempo_espera() for t in entregas],
         },
+        'periodo_dias': dias,
+        'total_reales': sum(t.kilos_reales or 0 for t in entregas),
     }
 
 
 # ---------------------------------------------------------------------------
 # Empresa
 # ---------------------------------------------------------------------------
-def graficos_empresa(empresa, fecha, disponibilidad) -> dict:
+def graficos_empresa(empresa, fecha, disponibilidad, dias=None) -> dict:
     turnos = Turno.objects.filter(empresa=empresa)
     descargados = turnos.filter(estado=EstadoTurno.DESCARGADO)
 
-    # Kilos recibidos (descargados en báscula) en los últimos días hasta la fecha elegida.
-    desde = fecha - timedelta(days=DIAS_HISTORIAL_EMPRESA - 1)
+    dias_historial = dias if dias is not None else DIAS_HISTORIAL_EMPRESA
+    # Kilos recibidos (descargados en báscula) en la brecha de días hasta la fecha elegida.
+    desde = fecha - timedelta(days=dias_historial - 1)
     por_dia = dict(
         descargados.filter(fecha_entrega__range=(desde, fecha))
         .order_by().values_list('fecha_entrega')
         .annotate(total=Coalesce(Sum('kilos_reales'), 0))
     )
-    dias = [desde + timedelta(days=i) for i in range(DIAS_HISTORIAL_EMPRESA)]
+    dias_lista = [desde + timedelta(days=i) for i in range(dias_historial)]
+    cortes_periodo = descargados.filter(fecha_entrega__range=(desde, fecha))
+
+    kilos_periodo = sum(por_dia.values())
+    dias_activos = sum(1 for v in por_dia.values() if v > 0)
 
     return {
         'empresaDias': {
-            'etiquetas': [f'{d:%d/%m}' for d in dias],
-            'kilos': [por_dia.get(d, 0) for d in dias],
+            'etiquetas': [f'{d:%d/%m}' for d in dias_lista],
+            'kilos': [por_dia.get(d, 0) for d in dias_lista],
             'capacidad': empresa.capacidad_diaria_kg,
+            'dias_periodo': dias_historial,
         },
         'empresaHoras': {
             'etiquetas': [h['valor'] for h in disponibilidad['horas']],
@@ -103,5 +117,11 @@ def graficos_empresa(empresa, fecha, disponibilidad) -> dict:
             'capacidad': [h['capacidad'] for h in disponibilidad['horas']],
             'fecha': f'{fecha:%d/%m/%Y}',
         },
-        'empresaCortes': _kilos_por_corte(descargados),
+        'empresaCortes': _kilos_por_corte(cortes_periodo if cortes_periodo.exists() else descargados),
+        'resumenDecision': {
+            'dias': dias_historial,
+            'kilos_totales': kilos_periodo,
+            'promedio_diario': round(kilos_periodo / dias_historial) if dias_historial else 0,
+            'dias_con_recepcion': dias_activos,
+        },
     }

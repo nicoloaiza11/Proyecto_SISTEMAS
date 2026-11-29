@@ -466,7 +466,7 @@ class VistasTests(BaseSoltat):
         self.assertEqual(vencido.estado, EstadoTurno.CANCELADO)
         self.assertNotContains(resp, vencido.codigo)
 
-    def test_registros_historicos_pagina_de_a_10_turnos(self):
+    def test_registros_historicos_pagina_de_a_5_turnos(self):
         turnos_creados = []
         for i in range(12):
             turnos_creados.append(self.turno_pasado(i + 1, EstadoTurno.DESCARGADO, kilos_reales=9_500))
@@ -474,19 +474,39 @@ class VistasTests(BaseSoltat):
         self.client.force_login(self.productor)
         r1 = self.client.get(reverse('turnos:registros_historicos'))
         self.assertEqual(r1.status_code, 200)
-        self.assertEqual(len(r1.context['turnos']), 10)
-        self.assertEqual(r1.context['page_obj'].paginator.num_pages, 2)
-        # El más reciente (1 día atrás) está en página 1; los 2 más antiguos en página 2
+        self.assertEqual(len(r1.context['turnos']), 5)
+        self.assertEqual(r1.context['page_obj'].paginator.num_pages, 3)
+        # El más reciente (1 día atrás) está en página 1; los más antiguos en página 3
         codigos_p1 = [t.codigo for t in r1.context['turnos']]
         self.assertIn(turnos_creados[0].codigo, codigos_p1)
         self.assertNotIn(turnos_creados[11].codigo, codigos_p1)
 
-        r2 = self.client.get(reverse('turnos:registros_historicos') + '?page=2')
+        r2 = self.client.get(reverse('turnos:registros_historicos') + '?page=3')
         self.assertEqual(r2.status_code, 200)
         self.assertEqual(len(r2.context['turnos']), 2)
         codigos_p2 = [t.codigo for t in r2.context['turnos']]
         self.assertIn(turnos_creados[10].codigo, codigos_p2)
         self.assertIn(turnos_creados[11].codigo, codigos_p2)
+
+    def test_historial_empresa_pagina_de_a_5(self):
+        for i in range(7):
+            self.turno_pasado(i + 1, EstadoTurno.DESCARGADO, kilos_reales=8_000)
+
+        self.client.force_login(self.empresa)
+        r1 = self.client.get(reverse('turnos:historial_empresa'))
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(len(r1.context['turnos']), 5)
+        self.assertEqual(r1.context['page_obj'].paginator.num_pages, 2)
+
+    def test_periodo_graficos_30_y_90_dias(self):
+        self.client.force_login(self.empresa)
+        r_30 = self.client.get(reverse('turnos:panel_empresa') + '?periodo=30')
+        self.assertEqual(r_30.status_code, 200)
+        self.assertEqual(len(r_30.context['graficos']['empresaDias']['kilos']), 30)
+
+        r_90 = self.client.get(reverse('turnos:panel_empresa') + '?periodo=90')
+        self.assertEqual(r_90.status_code, 200)
+        self.assertEqual(len(r_90.context['graficos']['empresaDias']['kilos']), 90)
 
 
 # ---------------------------------------------------------------------------
@@ -1241,3 +1261,65 @@ class MigracionDuracionTests(TransactionTestCase):
                                 .values_list('inicio', flat=True)),
                          ['08:00:00', '08:30:00', '09:00:00', '09:30:00'])
         self.assertEqual(Empresa.objects.get(nombre='Massalin').velocidad_descarga_kg_hora, 15_000)
+
+
+class WhatsAppCloudAPITests(BaseSoltat):
+    """Pruebas unitarias del envío automático con WhatsApp Cloud API Oficial de Meta."""
+
+    def test_envio_automatico_meta_cloud_api_exitoso(self):
+        from io import BytesIO
+        from unittest.mock import MagicMock, patch
+        from django.test import override_settings
+        from . import whatsapp
+
+        self.productor.telefono = '+54 9 3885 31-3935'
+        self.productor.save(update_fields=['telefono'])
+
+        fake_resp = MagicMock()
+        fake_resp.read.return_value = b'{"messaging_product":"whatsapp","messages":[{"id":"wamid.TEST123"}]}'
+        fake_resp.__enter__.return_value = fake_resp
+        fake_resp.__exit__.return_value = False
+
+        with override_settings(
+            WHATSAPP_PHONE_NUMBER_ID='1234567890',
+            WHATSAPP_ACCESS_TOKEN='EAATESTTOKEN',
+            WHATSAPP_AUTO_SEND=True,
+        ):
+            with patch('turnos.whatsapp.urllib_request.urlopen', return_value=fake_resp) as mock_open:
+                avisos = self.empresa.enviar_aviso(CorteTabaco.SUPERIOR, 40_000, 'Convocatoria activa')
+                self.assertEqual(len(avisos), 1)
+                self.assertTrue(avisos[0]['enviado_automatico'])
+                self.assertEqual(avisos[0]['estado_api'], 'enviado')
+                self.assertEqual(avisos[0]['message_id'], 'wamid.TEST123')
+                self.assertIn('5493885313935', avisos[0]['url'])
+                self.assertEqual(mock_open.call_count, 1)
+
+    def test_reintento_variante_argentina_sin_9_ante_error_131030(self):
+        from io import BytesIO
+        from unittest.mock import MagicMock, patch
+        from urllib.error import HTTPError
+        from django.test import override_settings
+        from . import whatsapp
+
+        err_body = BytesIO(b'{"error":{"code":131030,"message":"Recipient phone number not in allowed list"}}')
+        http_err = HTTPError(
+            url='https://graph.facebook.com/v21.0/123/messages',
+            code=400, msg='Bad Request', hdrs=None, fp=err_body,
+        )
+        ok_resp = MagicMock()
+        ok_resp.read.return_value = b'{"messages":[{"id":"wamid.AR_RETRY_OK"}]}'
+        ok_resp.__enter__.return_value = ok_resp
+        ok_resp.__exit__.return_value = False
+
+        with override_settings(
+            WHATSAPP_PHONE_NUMBER_ID='1234567890',
+            WHATSAPP_ACCESS_TOKEN='EAATESTTOKEN',
+            WHATSAPP_AUTO_SEND=True,
+        ):
+            with patch('turnos.whatsapp.urllib_request.urlopen', side_effect=[http_err, ok_resp]) as mock_open:
+                res = whatsapp.enviar_whatsapp_api('+54 9 3887 55-7021', 'Prueba variante AR')
+                self.assertTrue(res['enviado'])
+                self.assertEqual(res['telefono_destino'], '543887557021')
+                self.assertEqual(res['message_id'], 'wamid.AR_RETRY_OK')
+                self.assertEqual(mock_open.call_count, 2)
+

@@ -51,9 +51,40 @@
       </div>
 
       <div class="card-soltat p-4 shadow-sm mb-4">
-        <h2 class="h6 fw-bold mb-1"><i class="bi bi-bar-chart me-1"></i> Kilos recibidos por día</h2>
-        <p class="small text-muted mb-3">Kilos descargados en báscula en los últimos 14 días hasta el {{ fecha|date:"d/m/Y" }}, contra la capacidad diaria.</p>
+        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-3 gap-2">
+          <div>
+            <h2 class="h6 fw-bold mb-1"><i class="bi bi-bar-chart me-1"></i> Kilos recibidos por día</h2>
+            <p class="small text-muted mb-0">Kilos descargados en báscula en el período seleccionado hasta el {{ fecha|date:"d/m/Y" }}, contra la capacidad diaria.</p>
+          </div>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Período de análisis">
+            <a href="?fecha={{ fecha_iso }}&periodo=30" class="btn {% if periodo == '30' or not periodo %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}">1 Mes (30 días)</a>
+            <a href="?fecha={{ fecha_iso }}&periodo=90" class="btn {% if periodo == '90' %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}">3 Meses (90 días)</a>
+          </div>
+        </div>
         <div class="grafico-caja" style="height: 260px;"><canvas data-grafico="empresaDias" role="img" aria-label="Gráfico de barras de kilos recibidos por día"></canvas></div>
+
+        {% if graficos.resumenDecision %}
+        <div class="row g-2 mt-3 pt-3 border-top">
+          <div class="col-6 col-md-3">
+            <span class="text-muted d-block" style="font-size: 0.75rem;">Total descargado ({{ graficos.resumenDecision.periodo_dias }} d)</span>
+            <span class="fw-bold tabular-nums">{{ graficos.resumenDecision.total_kilos|intcomma }} kg</span>
+          </div>
+          <div class="col-6 col-md-3">
+            <span class="text-muted d-block" style="font-size: 0.75rem;">Promedio diario</span>
+            <span class="fw-bold tabular-nums">{{ graficos.resumenDecision.promedio_diario|intcomma }} kg/día</span>
+          </div>
+          <div class="col-6 col-md-3">
+            <span class="text-muted d-block" style="font-size: 0.75rem;">Ocupación media</span>
+            <span class="fw-bold tabular-nums">{{ graficos.resumenDecision.ocupacion_promedio_pct }} %</span>
+          </div>
+          <div class="col-6 col-md-3">
+            <span class="text-muted d-block" style="font-size: 0.75rem;">Días sobrecapacidad (>100%)</span>
+            <span class="fw-bold tabular-nums {% if graficos.resumenDecision.dias_sobrecargados > 0 %}text-danger{% else %}text-success{% endif %}">
+              {{ graficos.resumenDecision.dias_sobrecargados }} días
+            </span>
+          </div>
+        </div>
+        {% endif %}
       </div>
 
       <div class="row g-4 mb-4">
@@ -115,6 +146,7 @@
             </tbody>
           </table>
         </div>
+        {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring=querystring %}
       </div>
     </div>
 

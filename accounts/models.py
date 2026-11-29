@@ -157,9 +157,9 @@ class Productor(Usuario):
         return list(self.turnos.select_related('empresa').order_by(
             F('fecha_entrega').desc(nulls_last=True), *ORDEN_HORARIO))
 
-    def consultar_rendimiento(self):
+    def consultar_rendimiento(self, dias=None):
         from turnos import services
-        return services.rendimiento_productor(self)
+        return services.rendimiento_productor(self, dias=dias)
 
     def obtener_remanente(self, turno) -> int:
         """Kilos que le quedan del cupo de temporada con la empresa del turno."""
