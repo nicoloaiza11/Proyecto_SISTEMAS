@@ -88,6 +88,17 @@ Devuelve la ocupación del día. Claves nuevas: `velocidad_descarga` y `horas` (
 
 ---
 
+## 📷 Ingreso a playa con código QR
+
+- Cada comprobante muestra un **código QR único** del turno (`Turno.token_qr`). El QR contiene solo una dirección con ese identificador aleatorio: no lleva el código del turno ni datos del productor, y es siempre el mismo aunque cambie el estado del turno.
+- El **operador** abre **Escanear QR** (menú del operador), activa la cámara y lee el código. También puede escribir el código del turno o escanear con la cámara normal del celular: se abre la verificación (pide iniciar sesión como operador y vuelve a esa página).
+- La verificación muestra código, productor, empresa, patente, fecha, horario, rampa y estado. **El ingreso se registra solo con el botón «Registrar ingreso»**: guarda la hora del servidor en «Ingreso a playa» (`hora_arribo_playa`) y el operador que lo hizo (`ingreso_registrado_por`). El comprobante muestra esa hora.
+- Reglas: solo el operador; solo el día del turno y solo turnos confirmados (no pendientes ni cancelados); un turno no registra dos ingresos (transacción con bloqueo, también ante escaneos repetidos o simultáneos). Si ya estaba registrado, se muestra cuándo y quién.
+- **Escáner:** usa la cámara trasera; si el equipo tiene varias cámaras aparece un selector. Lee un solo QR por vez, se apaga al salir de la pantalla o cambiar de aplicación, y muestra mensajes claros si se niega el permiso, no hay cámara o está ocupada.
+- **Producción — `SOLTAT_URL_PUBLICA`:** en el `.env`, el dominio público **con `https://` y sin ruta**, por ejemplo `SOLTAT_URL_PUBLICA=https://soltat.com.ar`. Si falta el esquema se asume `https://`; si trae una ruta se usa solo el dominio (la ruta de la aplicación la agrega Django). Vacía = desarrollo local: el QR usa la dirección con la que se abrió el comprobante. `python manage.py check` avisa si está mal configurada (`soltat.W001` a `W005`).
+- **HTTPS:** la cámara del navegador **solo funciona con HTTPS** (o en `localhost`); sin HTTPS queda el código escrito a mano o la cámara del celular. Si un servidor intermedio (nginx, etc.) atiende el HTTPS, configurar también `SECURE_PROXY_SSL_HEADER`, `CSRF_TRUSTED_ORIGINS`, cookies seguras, `DEBUG=False` y `ALLOWED_HOSTS` en `core/settings.py`.
+- **Librerías:** `qrcode` (Python, genera el QR en SVG) y `html5-qrcode` 2.3.8 (JavaScript desde el CDN con verificación de integridad SRI). Copia local opcional de respaldo para redes que bloqueen el CDN: ver `static/vendor/LEEME.txt`.
+
 ## 🗄️ Base de datos
 
 - **SQLite (por defecto):** ya viene cargada en `db.sqlite3`. Para volver a cargar los datos de prueba:

@@ -1,0 +1,21 @@
+Copia local opcional de html5-qrcode (lector de QR de la pantalla del operador)
+===============================================================================
+
+La pantalla "Escanear QR" carga html5-qrcode 2.3.8 desde el CDN de jsdelivr
+con verificación de integridad (SRI). Si la red del acopio bloquea el CDN,
+usa este archivo como respaldo, si existe:
+
+    static/vendor/html5-qrcode.min.js
+
+Para agregarlo (misma versión que el CDN):
+
+    curl -L -o static/vendor/html5-qrcode.min.js https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js
+
+Comprobar que es idéntico al del CDN (debe coincidir con LECTOR_QR_INTEGRIDAD
+en turnos/qr.py):
+
+    openssl dgst -sha384 -binary static/vendor/html5-qrcode.min.js | openssl base64 -A
+    -> c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+
+
+Si se cambia de versión, actualizar LECTOR_QR_VERSION y LECTOR_QR_INTEGRIDAD
+en turnos/qr.py.

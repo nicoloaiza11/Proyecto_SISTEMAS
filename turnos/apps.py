@@ -6,3 +6,6 @@ class TurnosConfig(AppConfig):
     name = 'turnos'
     verbose_name = 'Gestión Logística y Turnos de Acopio'
 
+    def ready(self):
+        from . import checks  # noqa: F401 - registra los controles de configuración
+

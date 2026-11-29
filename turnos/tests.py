@@ -1323,3 +1323,290 @@ class WhatsAppCloudAPITests(BaseSoltat):
                 self.assertEqual(res['message_id'], 'wamid.AR_RETRY_OK')
                 self.assertEqual(mock_open.call_count, 2)
 
+
+class IngresoQrTests(BaseSoltat):
+    """Registro del ingreso a playa con el código QR del comprobante."""
+
+    def setUp(self):
+        super().setUp()
+        self.turno = self.turno_confirmado_hoy()
+        self.url = reverse('turnos:verificar_ingreso', args=[self.turno.token_qr])
+
+    def test_cada_turno_tiene_un_token_unico_y_fijo(self):
+        otro = self.solicitar()
+        self.assertNotEqual(self.turno.token_qr, otro.token_qr)
+        token = self.turno.token_qr
+        self.turno.estado = EstadoTurno.EN_PLAYA
+        self.turno.save()
+        self.turno.refresh_from_db()
+        self.assertEqual(self.turno.token_qr, token)  # no cambia con el estado
+
+    def test_el_comprobante_muestra_el_qr_y_siempre_es_el_mismo(self):
+        self.client.force_login(self.productor)
+        url = reverse('turnos:comprobante', args=[self.turno.codigo])
+        r1 = self.client.get(url).content.decode()
+        r2 = self.client.get(url).content.decode()
+        self.assertIn('class="qr-svg"', r1)
+        self.assertIn('Presentá este código QR al ingresar al centro de acopio', r1)
+        svg = lambda html: html[html.index('<svg'):html.index('</svg>')]
+        self.assertEqual(svg(r1), svg(r2))
+
+    def test_el_qr_lleva_solo_una_direccion_con_el_token(self):
+        from . import qr
+        contenido = qr.url_verificacion(self.turno)
+        self.assertTrue(contenido.endswith(f'/operador/ingreso/{self.turno.token_qr}/'))
+        self.assertNotIn(self.turno.codigo, contenido)
+        self.assertNotIn(self.productor.cuit_dni, contenido)
+
+    def test_el_qr_usa_la_direccion_publica_configurada(self):
+        from django.test import override_settings
+        from django.test.client import RequestFactory
+        from . import qr
+        request = RequestFactory().get('/', HTTP_HOST='localhost:8000')
+        self.assertTrue(qr.url_verificacion(self.turno, request).startswith('http://localhost:8000/'))
+        with override_settings(SOLTAT_URL_PUBLICA='https://soltat.example.org/'):
+            self.assertEqual(qr.url_verificacion(self.turno, request),
+                             f'https://soltat.example.org/operador/ingreso/{self.turno.token_qr}/')
+
+    def test_escanear_identifica_el_turno_y_no_registra_nada(self):
+        self.client.force_login(self.operador)
+        r = self.client.get(self.url)
+        self.assertEqual(r.status_code, 200)
+        for dato in (self.turno.codigo, 'Cooperativa', self.productor.get_nombre_completo(), 'AA000AA',
+                     'Confirmado', 'Registrar ingreso'):
+            self.assertContains(r, dato)
+        self.turno.refresh_from_db()
+        self.assertIsNone(self.turno.hora_arribo_playa)  # escanear solo muestra los datos
+
+    def test_el_operador_registra_el_ingreso_con_la_hora_del_servidor(self):
+        self.client.force_login(self.operador)
+        antes = timezone.now()
+        r = self.client.post(self.url)
+        despues = timezone.now()
+        self.assertRedirects(r, self.url)
+        self.turno.refresh_from_db()
+        self.assertEqual(self.turno.estado, EstadoTurno.EN_PLAYA)
+        self.assertTrue(antes <= self.turno.hora_arribo_playa <= despues)
+        self.assertEqual(self.turno.ingreso_registrado_por_id, self.operador.pk)
+
+    def test_el_comprobante_muestra_el_ingreso_registrado(self):
+        self.client.force_login(self.operador)
+        self.client.post(self.url)
+        self.turno.refresh_from_db()
+        hora = timezone.localtime(self.turno.hora_arribo_playa).strftime('%H:%M')
+        self.client.force_login(self.productor)
+        r = self.client.get(reverse('turnos:comprobante', args=[self.turno.codigo]))
+        self.assertContains(r, f'{hora} hs')
+        self.assertContains(r, 'Ingreso registrado:')
+
+    def test_no_se_registra_dos_veces_y_se_muestra_el_registro_existente(self):
+        self.client.force_login(self.operador)
+        self.client.post(self.url)
+        self.turno.refresh_from_db()
+        primera = self.turno.hora_arribo_playa
+        r = self.client.post(self.url, follow=True)
+        self.assertContains(r, 'ya fue registrado')
+        self.turno.refresh_from_db()
+        self.assertEqual(self.turno.hora_arribo_playa, primera)
+        r = self.client.get(self.url)
+        self.assertContains(r, 'Ingreso a playa ya registrado')
+        self.assertContains(r, self.operador.get_nombre_completo())
+        self.assertNotContains(r, 'name="patente_vehiculo"')
+        self.assertNotContains(r, '<button type="submit"')
+
+    def test_turno_cancelado_no_puede_ingresar(self):
+        self.turno.estado = EstadoTurno.CANCELADO
+        self.turno.save()
+        self.client.force_login(self.operador)
+        r = self.client.get(self.url)
+        self.assertContains(r, 'está cancelado')
+        self.assertNotContains(r, '<button type="submit"')
+        self.client.post(self.url)
+        self.turno.refresh_from_db()
+        self.assertIsNone(self.turno.hora_arribo_playa)
+
+    def test_turno_pendiente_no_puede_ingresar(self):
+        pendiente = self.solicitar()
+        self.client.force_login(self.operador)
+        url = reverse('turnos:verificar_ingreso', args=[pendiente.token_qr])
+        self.assertContains(self.client.get(url), 'todavía no fue confirmado')
+        self.client.post(url)
+        pendiente.refresh_from_db()
+        self.assertIsNone(pendiente.hora_arribo_playa)
+
+    def test_turno_de_otro_dia_no_puede_ingresar(self):
+        self.turno.fecha_entrega = self.manana
+        self.turno.save()
+        self.client.force_login(self.operador)
+        self.assertContains(self.client.get(self.url), 'no para hoy')
+
+    def test_sin_patente_la_pide_antes_de_registrar(self):
+        self.turno.patente_vehiculo = ''
+        self.turno.save()
+        self.client.force_login(self.operador)
+        self.assertContains(self.client.get(self.url), 'name="patente_vehiculo"')
+        self.client.post(self.url, {'patente_vehiculo': 'ab123cd'})
+        self.turno.refresh_from_db()
+        self.assertEqual(self.turno.patente_vehiculo, 'AB123CD')
+        self.assertIsNotNone(self.turno.hora_arribo_playa)
+
+    def test_usuarios_sin_permiso_no_pueden_registrar(self):
+        for usuario in (self.productor, self.recorredor, self.empresa):
+            self.client.force_login(usuario)
+            r = self.client.post(self.url, follow=True)
+            self.assertContains(r, 'Solo el operador del centro de acopio puede registrar ingresos')
+            self.assertEqual(self.client.get(reverse('turnos:escanear_qr')).status_code, 302)
+        self.turno.refresh_from_db()
+        self.assertIsNone(self.turno.hora_arribo_playa)
+
+    def test_sin_sesion_pide_login_y_vuelve_a_la_verificacion(self):
+        r = self.client.get(self.url)
+        self.assertRedirects(r, reverse('login'))
+        r = self.client.post(reverse('login'), {'identificador': '20222222222', 'password': 'x'})
+        self.assertRedirects(r, self.url)
+
+    def test_qr_invalido_o_inexistente(self):
+        self.client.force_login(self.operador)
+        r = self.client.get(reverse('turnos:verificar_ingreso', args=['no-es-un-token']))
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, 'Código QR no válido', status_code=404)
+        r = self.client.get(reverse('turnos:verificar_ingreso', args=['8f14e45f-ceea-467a-9575-6a0e4e3b1a11']))
+        self.assertEqual(r.status_code, 404)
+
+    def test_buscar_por_codigo_escrito_a_mano(self):
+        self.client.force_login(self.operador)
+        r = self.client.get(reverse('turnos:escanear_qr'), {'codigo': self.turno.codigo.lower()})
+        self.assertRedirects(r, self.url)
+        r = self.client.get(reverse('turnos:escanear_qr'), {'codigo': 'SLT-00000000-XXXX'})
+        self.assertContains(r, 'No existe un turno')
+
+    def test_el_boton_del_panel_tambien_guarda_quien_registro(self):
+        self.client.force_login(self.operador)
+        self.client.post(reverse('turnos:registrar_ingreso', args=[self.turno.pk]))
+        self.turno.refresh_from_db()
+        self.assertEqual(self.turno.ingreso_registrado_por_id, self.operador.pk)
+
+    def test_comprobantes_anteriores_siguen_funcionando(self):
+        viejo = self.turno_pasado(10, EstadoTurno.DESCARGADO, kilos_reales=9_800)
+        viejo.hora_arribo_playa = timezone.now() - timedelta(days=10)
+        viejo.save()
+        self.client.force_login(self.productor)
+        r = self.client.get(reverse('turnos:comprobante', args=[viejo.codigo]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Ingreso registrado:')
+        self.client.force_login(self.operador)
+        r = self.client.get(reverse('turnos:verificar_ingreso', args=[viejo.token_qr]))
+        self.assertContains(r, 'Ingreso a playa ya registrado')  # sin usuario: registro anterior al QR
+
+
+class IngresoQrConcurrenciaTests(TransactionTestCase):
+    """Dos registros simultáneos del mismo turno: entra uno solo."""
+
+    def test_dos_registros_a_la_vez(self):
+        if connection.vendor == 'sqlite' and connection.settings_dict['NAME'].startswith(('file:memorydb', ':memory:')):
+            self.skipTest('La prueba de concurrencia necesita una base de datos en archivo.')
+        empresa = EmpresaAcopio.objects.create_user(username='e', password='x', cuit_dni='30554433221', nombre='Coop')
+        productor = Productor.objects.create_user(username='p', password='x', cuit_dni='20345678901')
+        operadores = [OperadorAcopio.objects.create_user(username=f'op{i}', password='x', cuit_dni=f'2022222222{i}')
+                      for i in range(2)]
+        turno = Turno.objects.create(
+            codigo='SLT-HOY-0001', productor=productor, empresa=empresa, kilos_estimados=1_000,
+            patente_vehiculo='AB123CD', fecha_entrega=timezone.localdate(), estado=EstadoTurno.CONFIRMADO,
+            corte_tabaco=CorteTabaco.MEDIANA,
+        )
+        barrera = threading.Barrier(2)
+        resultados = []
+
+        def registrar(operador):
+            try:
+                barrera.wait()
+                services.registrar_ingreso_garita(operador, Turno.objects.get(pk=turno.pk))
+                resultados.append('ok')
+            except services.IngresoYaRegistradoError:
+                resultados.append('ya registrado')
+            except Exception as error:  # noqa: BLE001
+                resultados.append(repr(error))
+            finally:
+                connections.close_all()
+
+        hilos = [threading.Thread(target=registrar, args=(op,)) for op in operadores]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join()
+        self.assertEqual(sorted(resultados), ['ok', 'ya registrado'])
+        turno.refresh_from_db()
+        self.assertEqual(turno.estado, EstadoTurno.EN_PLAYA)
+        self.assertIn(turno.ingreso_registrado_por_id, [op.pk for op in operadores])
+
+
+class ConfiguracionQrTests(BaseSoltat):
+    """Dirección pública del QR y carga del lector."""
+
+    def test_normalizar_url_publica(self):
+        from .qr import normalizar_url_publica as norm
+        casos = {
+            '': '',
+            '   ': '',
+            'https://soltat.com.ar': 'https://soltat.com.ar',
+            'https://soltat.com.ar/': 'https://soltat.com.ar',
+            'soltat.com.ar': 'https://soltat.com.ar',                 # sin esquema: https
+            'soltat.com.ar/': 'https://soltat.com.ar',
+            'https://soltat.com.ar/soltat/': 'https://soltat.com.ar',  # la ruta no se duplica
+            'https://soltat.com.ar:8443/x?y=1#z': 'https://soltat.com.ar:8443',
+            'http://192.168.0.10:8000': 'http://192.168.0.10:8000',    # desarrollo en la red local
+            'ftp://soltat.com.ar': '',
+            'https://': '',
+        }
+        for valor, esperado in casos.items():
+            self.assertEqual(norm(valor), esperado, valor)
+
+    def test_el_enlace_del_qr_no_duplica_rutas(self):
+        from django.test import override_settings
+        from . import qr
+        with override_settings(SOLTAT_URL_PUBLICA='soltat.com.ar/soltat/'):
+            self.assertEqual(qr.url_verificacion(self.turno_confirmado_hoy()).count('/operador/ingreso/'), 1)
+            self.assertTrue(qr.url_verificacion(self.turno_confirmado_hoy()).startswith('https://soltat.com.ar/operador/'))
+
+    def test_valor_invalido_usa_la_direccion_de_la_peticion(self):
+        from django.test import override_settings
+        from django.test.client import RequestFactory
+        from . import qr
+        request = RequestFactory().get('/', HTTP_HOST='127.0.0.1:8000')
+        with override_settings(SOLTAT_URL_PUBLICA='ftp://x'):
+            self.assertEqual(qr.url_publica_base(request), 'http://127.0.0.1:8000')
+
+    def test_avisos_de_configuracion(self):
+        from django.test import override_settings
+        from .checks import revisar_url_publica
+        ids = lambda: sorted(a.id for a in revisar_url_publica(None))
+        with override_settings(DEBUG=True, SOLTAT_URL_PUBLICA=''):
+            self.assertEqual(ids(), [])                                   # desarrollo local
+        with override_settings(DEBUG=False, SOLTAT_URL_PUBLICA=''):
+            self.assertEqual(ids(), ['soltat.W005'])
+        with override_settings(DEBUG=False, SOLTAT_URL_PUBLICA='https://soltat.com.ar'):
+            self.assertEqual(ids(), [])                                   # configuración correcta
+        with override_settings(DEBUG=False, SOLTAT_URL_PUBLICA='soltat.com.ar'):
+            self.assertEqual(ids(), ['soltat.W002'])
+        with override_settings(DEBUG=False, SOLTAT_URL_PUBLICA='http://soltat.com.ar/app'):
+            self.assertEqual(ids(), ['soltat.W003', 'soltat.W004'])
+        with override_settings(DEBUG=True, SOLTAT_URL_PUBLICA='ftp://x'):
+            self.assertEqual(ids(), ['soltat.W001'])
+
+    def test_pantalla_de_escaneo_carga_el_lector_con_integridad(self):
+        from . import qr
+        self.client.force_login(self.operador)
+        r = self.client.get(reverse('turnos:escanear_qr'))
+        self.assertContains(r, f'data-lib-cdn="{qr.LECTOR_QR_CDN}"')
+        self.assertContains(r, f'data-lib-integridad="{qr.LECTOR_QR_INTEGRIDAD}"')
+        self.assertContains(r, 'js/escaner_qr.js')
+        self.assertContains(r, 'id="selector-camara"')
+        self.assertContains(r, 'name="codigo"')   # alternativa manual siempre disponible
+
+    def test_copia_local_solo_si_existe(self):
+        from unittest import mock
+        from . import qr
+        with mock.patch.object(qr.finders, 'find', return_value=None):
+            self.assertEqual(qr.libreria_lector()['local'], '')
+        with mock.patch.object(qr.finders, 'find', return_value='/ruta/html5-qrcode.min.js'):
+            self.assertTrue(qr.libreria_lector()['local'].endswith('vendor/html5-qrcode.min.js'))

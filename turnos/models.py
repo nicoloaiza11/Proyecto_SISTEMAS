@@ -2,6 +2,7 @@
 Entidades de turnos según el diagrama de clases:
 CupoProductor, Rampa, Turno, RegistroOperador y Comprobante.
 """
+import uuid
 from datetime import datetime, time
 from decimal import Decimal
 
@@ -121,6 +122,16 @@ class Turno(models.Model):
         max_length=12, choices=EstadoTurno.choices, default=EstadoTurno.PENDIENTE, verbose_name='Estado'
     )
     hora_arribo_playa = models.DateTimeField(null=True, blank=True, verbose_name='Arribo a playa')
+    # Quién registró el ingreso a playa (panel del operador o lectura del QR).
+    ingreso_registrado_por = models.ForeignKey(
+        OperadorAcopio, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='ingresos_registrados', verbose_name='Ingreso registrado por',
+    )
+    # Identificador aleatorio que va en el código QR del comprobante. No contiene
+    # datos del turno ni del productor y no cambia aunque cambie el estado.
+    token_qr = models.UUIDField(
+        default=uuid.uuid4, unique=True, editable=False, verbose_name='Token del código QR',
+    )
     hora_descarga = models.DateTimeField(null=True, blank=True, verbose_name='Descarga')
     kilos_reales = models.PositiveIntegerField(null=True, blank=True, verbose_name='Kilos reales')
     corte_tabaco = models.CharField(max_length=10, choices=CorteTabaco.choices, verbose_name='Corte de tabaco')

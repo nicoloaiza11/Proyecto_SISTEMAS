@@ -1,0 +1,187 @@
+SOLTAT - REGISTRO DE INGRESO A PLAYA CON CÓDIGO QR
+==================================================
+
+Rama: feature_qr_ingreso (parte de dev 23216d4).
+
+
+1. QUÉ SE AGREGÓ
+----------------
+
+Cada comprobante de turno muestra un código QR único. En la garita, el
+operador lo escanea, verifica los datos del turno y registra el ingreso a
+playa con un botón. El QR sirve SOLO para el ingreso a playa: no registra
+descarga, pesaje ni salida.
+
+  - El QR contiene solo una dirección con un identificador aleatorio del
+    turno (token). No lleva el código del turno ni datos del productor.
+  - El QR es siempre el mismo para el turno, aunque cambie su estado.
+  - Escanear NO registra nada: el ingreso se registra solo cuando el
+    operador presiona «Registrar ingreso».
+  - Se guarda la hora del servidor en «Ingreso a playa» (campo existente
+    hora_arribo_playa) y qué operador lo registró.
+  - El comprobante muestra la hora registrada en lugar de «Pendiente».
+
+
+2. CÓMO SE USA
+--------------
+
+Productor:
+  - En su comprobante ve el QR con el texto «Presentá este código QR al
+    ingresar al centro de acopio».
+
+Operador (menú «Escanear QR», /operador/escanear/):
+  1) Toca «Activar cámara» (usa la cámara trasera; si el equipo tiene varias
+     aparece un selector para elegir).
+  2) Apunta al QR del comprobante.
+  3) Se abre la verificación con: código del turno, productor, empresa,
+     patente, fecha, horario, rampa, kilos y estado.
+  4) Verifica los datos y toca «Registrar ingreso». Si el turno no tiene
+     patente, la pide antes de registrar.
+
+Otras formas de abrir la verificación:
+  - Escribir el código del turno (ej. SLT-20261129-AB12) en la misma pantalla,
+    por si la cámara no funciona.
+  - Escanear el QR con la cámara normal del celular: abre la verificación,
+    pide iniciar sesión como operador y vuelve a esa página.
+
+
+3. REGLAS Y SEGURIDAD
+---------------------
+
+  - Solo el OPERADOR puede registrar ingresos. Productor, recorredor y
+    empresa ven «Solo el operador del centro de acopio puede registrar
+    ingresos con el código QR».
+  - Solo el día del turno y solo turnos confirmados. Los cancelados, los
+    pendientes (sin fecha) y los de otro día no pueden ingresar y se muestra
+    el motivo. Son las mismas reglas que ya tenía el botón del panel.
+  - Un turno no puede registrar dos ingresos: el registro es una sola
+    transacción que bloquea el turno (probado con dos registros a la vez).
+    Si ya estaba registrado, se muestra cuándo y quién lo hizo.
+  - QR inválido o de un turno inexistente: «Código QR no válido».
+  - El botón «Registrar ingreso» del panel del operador también guarda ahora
+    qué operador registró el ingreso.
+
+
+4. ESCÁNER EN CELULARES
+-----------------------
+
+  - Cámara trasera por defecto; selector si hay varias cámaras.
+  - Mensajes claros:
+      * permiso denegado: «Habilite la cámara en la configuración del
+        navegador para este sitio»;
+      * sin cámara: «Este dispositivo no tiene una cámara disponible»;
+      * cámara ocupada: «Cierre la otra aplicación que está utilizando la
+        cámara e intente nuevamente»;
+      * otro error: «No se pudo iniciar la cámara. Intente nuevamente»;
+      * sin HTTPS: explica que se necesita una conexión segura.
+    Los detalles técnicos quedan en la consola con el prefijo [escáner QR].
+  - La cámara se apaga al leer un QR, con el botón «Detener», al cambiar de
+    aplicación o de pestaña y al salir de la página.
+  - Lee un solo QR por vez: varias lecturas seguidas redirigen una sola vez.
+  - La librería html5-qrcode 2.3.8 se carga desde el CDN de jsdelivr con
+    verificación de integridad (SRI). Si el CDN no responde o el archivo no
+    coincide, se usa la copia local static/vendor/html5-qrcode.min.js
+    (idéntica al paquete oficial 2.3.8 de npm). Se carga una sola vez.
+
+
+5. ARCHIVOS
+-----------
+
+Nuevos:
+  - turnos/qr.py ............................ arma la dirección del QR, lo
+                                              dibuja en SVG y configura el lector
+  - turnos/checks.py ........................ avisos de configuración
+                                              (python manage.py check)
+  - turnos/migrations/0011_turno_qr_ingreso.py
+  - templates/turnos/escanear_qr.html ....... pantalla de escaneo
+  - templates/turnos/verificar_ingreso.html . verificación y registro
+  - static/js/escaner_qr.js ................. lógica del escáner
+  - static/vendor/html5-qrcode.min.js ....... copia local de respaldo
+  - static/vendor/LEEME.txt ................. cómo verificar o actualizar la copia
+  - docs/qr_ingreso.txt ..................... este documento
+
+Modificados:
+  - turnos/models.py ........ campos token_qr e ingreso_registrado_por
+  - turnos/services.py ...... registrar_ingreso_garita: transacción, bloqueo,
+                              operador; reglas en validar_ingreso
+  - turnos/views.py, turnos/urls.py ...... pantallas /operador/escanear/ y
+                              /operador/ingreso/<token>/ y el QR del comprobante
+  - turnos/apps.py .......... registra los avisos de configuración
+  - templates/turnos/comprobante.html .... recuadro del QR (el resto igual)
+  - templates/base.html ..... enlace «Escanear QR» en el menú del operador
+  - accounts/views.py ....... después del login vuelve a la verificación del QR
+                              (solo en ese caso)
+  - core/settings.py, .env.example ....... variable SOLTAT_URL_PUBLICA
+  - static/css/custom.css ... estilos del QR y del lector
+  - requirements.txt ........ qrcode>=8.0,<9
+  - README.md ............... sección «Ingreso a playa con código QR»
+  - turnos/tests.py ......... 25 tests nuevos
+
+No se modificaron: asignación de turnos, rampas, capacidades, cupos,
+descarga, pesaje, gráficos, WhatsApp, clima ni permisos existentes.
+
+
+6. BASE DE DATOS
+----------------
+
+  - Migración turnos 0011_turno_qr_ingreso:
+      * agrega Turno.ingreso_registrado_por (operador que registró el ingreso);
+      * agrega Turno.token_qr y le da un valor distinto a cada turno que ya
+        existe. No modifica ningún otro dato.
+  - Después de actualizar:
+        pip install -r requirements.txt
+        python manage.py migrate
+
+
+7. CONFIGURACIÓN PARA PRODUCCIÓN
+--------------------------------
+
+  - En el .env: SOLTAT_URL_PUBLICA=https://dominio-del-sistema
+    (solo el dominio, con https:// y sin ruta). Si falta el esquema se asume
+    https://; si trae una ruta se usa solo el dominio. Vacía = desarrollo
+    local (el QR usa la dirección con la que se abrió el comprobante).
+    `python manage.py check` avisa si está mal (soltat.W001 a W005).
+  - HTTPS obligatorio para usar la cámara desde la página. Sin HTTPS quedan el
+    código escrito a mano y la cámara del celular.
+  - Ajustes de seguridad pendientes de producción (ya estaban así antes):
+    DEBUG=False, ALLOWED_HOSTS con el dominio, SECRET_KEY propia, cookies
+    seguras, redirección a HTTPS y, si hay un servidor intermedio (nginx),
+    SECURE_PROXY_SSL_HEADER y CSRF_TRUSTED_ORIGINS.
+
+
+8. PRUEBAS
+----------
+
+  - Tests: 134 (25 nuevos del QR): generación del QR, token único y fijo,
+    lectura y verificación, registro por el operador con la hora del
+    servidor, comprobante con la hora, doble registro, turnos cancelados,
+    pendientes y de otro día, patente faltante, permisos, login que vuelve a
+    la verificación, QR inválido, búsqueda por código, comprobantes
+    anteriores, registros simultáneos, dirección pública y avisos de
+    configuración, carga del lector.
+  - En el navegador: QR leído con el mismo lector (devuelve la dirección
+    correcta), registro completo, y con una cámara simulada: permiso
+    denegado, sin cámara, cámara ocupada, sin HTTPS, varias cámaras, cambio
+    de cámara, lecturas repetidas, cambiar de aplicación, salir de la página,
+    CDN caído y CDN alterado.
+  - PENDIENTE: probar en un Android y un iPhone reales con HTTPS.
+
+
+9. CÓMO PROBAR EN CELULARES (con HTTPS)
+---------------------------------------
+
+  Android (Chrome) e iPhone (Safari):
+    1) Entrar a https://dominio/operador/escanear/ como operador y tocar
+       «Activar cámara»; permitir la cámara. Debe abrir la trasera.
+    2) Escanear un comprobante (impreso y en pantalla): abre la verificación
+       una sola vez y apaga la cámara.
+    3) Registrar el ingreso y ver la hora en el comprobante.
+    4) Negar el permiso y ver el mensaje; volver a habilitarlo.
+       Android: candado de la barra de direcciones > Cámara.
+       iPhone: «aA» > Configuración del sitio web > Cámara.
+    5) Con la cámara abierta, cambiar de aplicación y volver: debe estar
+       apagada.
+    6) Escanear con la cámara del sistema: abre la verificación y pide login.
+    7) Probar un turno cancelado, uno pendiente y uno ya registrado.
+  Para ver errores: Android con chrome://inspect (USB); iPhone con Safari en
+  una Mac > Desarrollo.

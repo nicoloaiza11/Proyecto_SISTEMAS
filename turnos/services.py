@@ -907,25 +907,71 @@ def cancelar_turno_recorredor(recorredor, turno, mensaje='') -> list:
 # ---------------------------------------------------------------------------
 # Operación en garita y báscula
 # ---------------------------------------------------------------------------
-@sin_bloqueos
-def registrar_ingreso_garita(operador, turno, momento=None, patente_vehiculo=None) -> Turno:
+class IngresoYaRegistradoError(TurnoError):
+    """El turno ya tiene registrado su ingreso a playa."""
+
+
+def texto_ingreso_registrado(turno) -> str:
+    """'27/11/2026 08:05 hs por Operador Garita' (o sin usuario en registros anteriores)."""
+    momento = timezone.localtime(turno.hora_arribo_playa)
+    texto = f'{momento:%d/%m/%Y %H:%M} hs'
+    if turno.ingreso_registrado_por_id:
+        texto += f' por {turno.ingreso_registrado_por.get_nombre_completo()}'
+    return texto
+
+
+def validar_ingreso(turno, momento=None) -> None:
+    """
+    Reglas para registrar el ingreso a playa (no guarda nada). Lanza
+    TurnoError con el motivo si el turno no puede ingresar ahora.
+    """
     momento = momento or timezone.now()
+    if turno.hora_arribo_playa:
+        raise IngresoYaRegistradoError(
+            f'El ingreso del turno {turno.codigo} ya fue registrado el {texto_ingreso_registrado(turno)}.'
+        )
+    if turno.estado == EstadoTurno.CANCELADO:
+        raise TurnoError(f'El turno {turno.codigo} está cancelado: no puede registrar el ingreso.')
+    if turno.estado == EstadoTurno.PENDIENTE or not turno.fecha_entrega:
+        raise TurnoError(f'El turno {turno.codigo} todavía no fue confirmado: no tiene fecha ni horario asignados.')
     if turno.fecha_entrega != timezone.localtime(momento).date():
         raise TurnoError(f'El turno {turno.codigo} es para el {turno.fecha_entrega:%d/%m/%Y}, no para hoy.')
     if EstadoTurno.EN_PLAYA not in turno.TRANSICIONES.get(turno.estado, []):
         raise TurnoError(f'Solo pueden ingresar turnos confirmados (estado actual: {turno.get_estado_display()}).')
 
-    update_fields = ['estado', 'hora_arribo_playa']
-    if not (turno.patente_vehiculo or '').strip():
-        patente_limpia = (patente_vehiculo or '').strip().upper()
-        if not patente_limpia:
-            raise TurnoError('El turno no tiene patente registrada. Debe ingresar la patente del vehículo para registrar la llegada.')
-        turno.patente_vehiculo = patente_limpia
-        update_fields.append('patente_vehiculo')
 
-    turno.cambiar_estado(EstadoTurno.EN_PLAYA)
-    turno.hora_arribo_playa = momento
-    turno.save(update_fields=update_fields)
+@sin_bloqueos
+def registrar_ingreso_garita(operador, turno, momento=None, patente_vehiculo=None) -> Turno:
+    """
+    Registra el ingreso a playa (desde el panel del operador o al leer el QR).
+    - La hora es la del servidor en el momento del registro.
+    - Solo el día del turno y solo turnos confirmados (los pendientes y
+      cancelados no pueden ingresar).
+    - Se hace en una transacción que vuelve a leer el turno bloqueado: dos
+      registros simultáneos o un escaneo repetido no registran dos ingresos.
+    - Guarda qué operador lo registró.
+    """
+    with transaction.atomic():
+        actual = Turno.objects.select_for_update().select_related('ingreso_registrado_por').get(pk=turno.pk)
+        momento = momento or timezone.now()
+        validar_ingreso(actual, momento)
+
+        update_fields = ['estado', 'hora_arribo_playa', 'ingreso_registrado_por']
+        if not (actual.patente_vehiculo or '').strip():
+            patente_limpia = (patente_vehiculo or '').strip().upper()
+            if not patente_limpia:
+                raise TurnoError('El turno no tiene patente registrada. Debe ingresar la patente del vehículo para registrar la llegada.')
+            actual.patente_vehiculo = patente_limpia
+            update_fields.append('patente_vehiculo')
+
+        actual.cambiar_estado(EstadoTurno.EN_PLAYA)
+        actual.hora_arribo_playa = momento
+        actual.ingreso_registrado_por = operador
+        actual.save(update_fields=update_fields)
+
+    # El objeto recibido queda igual que lo guardado.
+    for campo in update_fields:
+        setattr(turno, campo, getattr(actual, campo))
     return turno
 
 

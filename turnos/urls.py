@@ -25,6 +25,9 @@ urlpatterns = [
     path('operador/', views.panel_operador_view, name='panel_operador'),
     path('operador/turno/<int:turno_id>/ingreso/', views.registrar_ingreso_view, name='registrar_ingreso'),
     path('operador/turno/<int:turno_id>/pesaje/', views.registrar_pesaje_view, name='registrar_pesaje'),
+    # Ingreso a playa con el código QR del comprobante
+    path('operador/escanear/', views.escanear_qr_view, name='escanear_qr'),
+    path('operador/ingreso/<str:token>/', views.verificar_ingreso_view, name='verificar_ingreso'),
 
     # Empresa de acopio
     path('acopio/panel/', views.panel_empresa_view, name='panel_empresa'),
