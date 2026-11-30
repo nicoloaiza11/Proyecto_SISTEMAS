@@ -1,0 +1,405 @@
+/* =============================================================================
+   SOLTAT · Comprobante de turno
+   Se carga solo en templates/turnos/comprobante.html (todos los roles).
+   Todas las reglas usan clases cmp-* para no afectar otras pantallas.
+   ============================================================================= */
+.cmp-pagina {
+  --cmp-verde-oscuro: #164A2C;
+  --cmp-verde: #1E5631;
+  --cmp-tabaco: #3B6E3C;
+  --cmp-dorado: #C9A13B;
+  --cmp-dorado-suave: #FBF3DD;
+  --cmp-crema: #F6F1E4;
+  --cmp-crema-claro: #FFFCF5;
+  --cmp-borde: #E7DDC6;
+  --cmp-texto: #22312A;
+  --cmp-texto-suave: #55625B;
+  max-width: 920px;
+  padding-top: 1.25rem;
+  padding-bottom: 3rem;
+  color: var(--cmp-texto);
+}
+
+/* Acciones superiores */
+.cmp-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+.cmp-volver,
+.cmp-imprimir {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.5rem 1.15rem;
+  border-radius: 12px;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 0.98rem;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.cmp-volver { background: #FFFFFF; border: 1.5px solid var(--cmp-borde); color: var(--cmp-verde-oscuro); }
+.cmp-volver:hover { border-color: var(--cmp-verde); color: var(--cmp-verde); }
+.cmp-imprimir { background: var(--cmp-verde); border: 1.5px solid var(--cmp-verde); color: #FFFFFF; border-bottom: 3px solid var(--cmp-dorado); }
+.cmp-imprimir:hover { background: var(--cmp-verde-oscuro); }
+.cmp-volver:focus-visible,
+.cmp-imprimir:focus-visible { outline: 3px solid var(--cmp-dorado); outline-offset: 2px; }
+
+/* Tarjeta */
+.comprobante-card.cmp-tarjeta {
+  max-width: none;
+  background: var(--cmp-crema-claro);
+  border: 1px solid var(--cmp-borde);
+  border-radius: 24px;
+  box-shadow: 0 14px 36px rgba(34, 49, 42, 0.12);
+  overflow: hidden;
+}
+
+/* Encabezado */
+.comprobante-top-band.cmp-cabecera {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.8rem 2.25rem 3.1rem;
+  background: linear-gradient(135deg, #1B5233 0%, var(--cmp-verde-oscuro) 70%);
+  border-bottom: 0;
+}
+.cmp-eyebrow {
+  display: block;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  color: var(--cmp-dorado);
+}
+.cmp-cabecera h1 {
+  margin: 0.3rem 0 0;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.3rem, 3vw, 1.85rem);
+  line-height: 1.2;
+  color: #FFFFFF;
+}
+.cmp-curva { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 34px; display: block; }
+
+/* Etiqueta de estado */
+.cmp-estado {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.05rem;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  white-space: nowrap;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+.cmp-estado.cmp-estado-pendiente  { background: #FDF0CF; color: #7A5300; border-color: #EBCB7A; }
+.cmp-estado.cmp-estado-confirmado { background: #E3F2E5; color: #1D5B2D; border-color: #A9D3B0; }
+.cmp-estado.cmp-estado-en_playa   { background: #E1EEF8; color: #1C4E7A; border-color: #A8C8E4; }
+.cmp-estado.cmp-estado-descargado { background: #FFF8E6; color: #5A4300; border-color: var(--cmp-dorado); }
+.cmp-estado.cmp-estado-cancelado  { background: #FBE4E1; color: #8E2A1E; border-color: #EDB5AD; }
+
+.cmp-cuerpo { padding: 1.4rem 2.25rem 1.75rem; }
+
+/* Avisos de estado */
+.cmp-aviso {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 1rem 1.2rem;
+  margin-bottom: 1.4rem;
+  border-radius: 16px;
+  border: 1px solid;
+  font-size: 1.02rem;
+  line-height: 1.55;
+}
+.cmp-aviso > i { font-size: 1.5rem; line-height: 1.1; flex-shrink: 0; }
+.cmp-aviso p { margin: 0; }
+.cmp-aviso-pendiente  { background: #FDF3D7; border-color: #EDD089; color: #3F3000; }
+.cmp-aviso-pendiente > i { color: #A57F1E; }
+.cmp-aviso-confirmado { background: #EAF4FB; border-color: #BCD9EE; color: #1D3F5C; }
+.cmp-aviso-confirmado > i { color: #2F6E9E; }
+.cmp-aviso-cancelado  { background: #FBE9E6; border-color: #EDB5AD; color: #6E2117; }
+.cmp-aviso-cancelado > i { color: #B93829; }
+
+/* Código y patente */
+.cmp-codigo-bloque {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.1rem 1.4rem 1.1rem 1.6rem;
+  margin-bottom: 1.5rem;
+  background: #FFFFFF;
+  border: 1.5px solid var(--cmp-borde);
+  border-left: 7px solid var(--cmp-dorado);
+  border-radius: 16px;
+}
+.cmp-etiqueta {
+  display: block;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cmp-texto-suave);
+}
+.cmp-codigo { min-width: 0; }
+.cmp-codigo-valor {
+  display: block;
+  margin-top: 0.2rem;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.45rem, 4.4vw, 2.3rem);
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--cmp-verde-oscuro);
+  overflow-wrap: anywhere;
+}
+.cmp-patente { flex-shrink: 0; text-align: center; padding-left: 1.25rem; border-left: 1px solid var(--cmp-borde); }
+.cmp-patente .cmp-etiqueta { margin-bottom: 0.4rem; }
+.cmp-patente .chapa-patente { min-width: 128px; border-width: 2px; border-color: var(--cmp-verde-oscuro); border-radius: 8px; }
+.cmp-patente .chapa-top { font-size: 0.68rem; background: var(--cmp-verde-oscuro); padding: 2px 6px; }
+.cmp-patente .chapa-num { font-size: 1.25rem; padding: 4px 12px; }
+
+/* Empresa y productor */
+.cmp-partes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 2rem;
+  margin-bottom: 1.5rem;
+}
+.cmp-parte { display: flex; gap: 0.8rem; align-items: flex-start; min-width: 0; }
+.cmp-parte + .cmp-parte { border-left: 1.5px solid var(--cmp-dorado); padding-left: 2rem; }
+.cmp-parte > i { font-size: 1.6rem; line-height: 1; color: var(--cmp-tabaco); padding-top: 0.15rem; }
+.cmp-dato-titulo { display: block; font-size: 0.95rem; color: var(--cmp-texto-suave); }
+.cmp-dato-principal {
+  display: block;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 1.2rem;
+  line-height: 1.3;
+  color: var(--cmp-texto);
+  overflow-wrap: anywhere;
+}
+.cmp-dato-sub { display: block; font-size: 0.95rem; color: var(--cmp-texto-suave); }
+
+/* Fecha, horario y declaración */
+.cmp-logistica {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.cmp-caja {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+  padding: 1rem 1.1rem;
+  border-radius: 16px;
+  background: #E9F1EA;
+  border: 1px solid #D3E3D5;
+  min-width: 0;
+}
+.cmp-caja > i { font-size: 1.7rem; line-height: 1; color: var(--cmp-verde); }
+.cmp-caja > div { min-width: 0; }
+.cmp-caja-dorada { background: var(--cmp-dorado-suave); border-color: #EBD9A6; }
+.cmp-caja-dorada > i { color: #A57F1E; }
+.cmp-caja-valor { display: block; font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 1.15rem; color: var(--cmp-verde-oscuro); }
+.cmp-kilos { color: #8A6512; font-size: 1.3rem; }
+.cmp-a-confirmar { display: block; font-family: 'Montserrat', sans-serif; font-weight: 700; font-style: italic; font-size: 1.1rem; color: var(--cmp-verde-oscuro); }
+.cmp-rampa { margin-top: 0.35rem; font-size: 0.82rem; }
+
+/* Liquidación (comprobante oficial) */
+.cmp-liquidacion {
+  padding: 1.2rem 1.3rem;
+  margin-bottom: 1.5rem;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #F7FAF4 0%, #EEF4EA 100%);
+  border: 2px solid #6F9863;
+}
+.cmp-liquidacion-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem 1rem;
+  padding-bottom: 0.8rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #CFE0C8;
+}
+.cmp-liquidacion h2 {
+  margin: 0;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #2E6B34;
+}
+.cmp-liquidacion-cabecera p { margin: 0.2rem 0 0; font-size: 0.95rem; color: var(--cmp-texto-suave); }
+.cmp-finalizado {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  background: #DDEFDF;
+  border: 1px solid #A9D3B0;
+  color: #1D5B2D;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.cmp-liquidacion-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.cmp-liq {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.9rem 0.6rem;
+  text-align: center;
+  background: #FFFFFF;
+  border: 1px solid var(--cmp-borde);
+  border-radius: 14px;
+  min-width: 0;
+}
+.cmp-liq strong { font-family: 'Montserrat', sans-serif; font-size: 1.15rem; color: var(--cmp-texto); }
+.cmp-liq .monto-comprobante { font-size: clamp(0.9rem, 1.4vw, 1.2rem); }
+.cmp-liq-nota { font-size: 0.85rem; color: var(--cmp-texto-suave); }
+.cmp-coincide { color: #2E7D46; }
+.cmp-difiere { color: #8A5A00; }
+.cmp-liq-total { background: var(--cmp-verde-oscuro); border-color: var(--cmp-verde-oscuro); }
+.cmp-liq-total .cmp-dato-titulo,
+.cmp-liq-total .cmp-liq-nota { color: rgba(255, 255, 255, 0.78); }
+.cmp-liq-total strong { color: #FFFFFF; }
+
+/* Registro de tiempos */
+.cmp-tiempos {
+  padding: 1.1rem 1.2rem;
+  margin-bottom: 1.5rem;
+  border-radius: 18px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--cmp-borde);
+}
+.cmp-tiempos h2,
+.cmp-qr-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.8rem;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cmp-verde);
+}
+.cmp-tiempos-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.cmp-tiempo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.8rem 0.5rem;
+  border-radius: 14px;
+  background: #F7F4EA;
+  text-align: center;
+}
+.cmp-tiempo > i { font-size: 1.3rem; color: var(--cmp-tabaco); }
+.cmp-tiempo strong { font-family: 'Montserrat', sans-serif; font-size: 1.1rem; color: var(--cmp-verde-oscuro); }
+
+/* QR de ingreso a playa */
+.qr-ingreso.cmp-qr {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.2rem 1.4rem;
+  margin-bottom: 1.25rem;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #FFFFFF 0%, #F7FAF4 100%);
+  border: 1.5px solid var(--cmp-borde);
+}
+.qr-ingreso-codigo.cmp-qr-codigo {
+  width: 176px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  padding: 10px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--cmp-borde);
+  border-radius: 16px;
+  box-shadow: 0 6px 14px rgba(34, 49, 42, 0.08);
+}
+.cmp-qr-codigo svg { display: block; width: 100%; height: 100%; }
+.cmp-qr-texto { padding-left: 1.5rem; border-left: 1.5px solid var(--cmp-dorado); min-width: 0; }
+.cmp-qr-titulo { margin-bottom: 0.5rem; }
+.cmp-qr-principal { display: block; font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 1.2rem; line-height: 1.35; color: var(--cmp-texto); }
+.cmp-qr-sub { display: block; margin-top: 0.3rem; font-size: 1rem; color: var(--cmp-texto-suave); }
+
+/* Pie */
+.ticket-divider.cmp-divisor { margin: 1.25rem 0 1rem; border-top-color: #D9CFB6; }
+.ticket-divider.cmp-divisor::before,
+.ticket-divider.cmp-divisor::after { background-color: var(--cmp-crema); border-color: var(--cmp-borde); }
+.ticket-divider.cmp-divisor::before { left: -48px; }
+.ticket-divider.cmp-divisor::after { right: -48px; }
+.cmp-pie { display: flex; justify-content: space-between; align-items: center; gap: 1.25rem; }
+.cmp-pie p { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0; font-size: 0.98rem; line-height: 1.45; color: var(--cmp-texto); }
+.cmp-pie p > i { font-size: 1.2rem; color: var(--cmp-texto-suave); }
+.cmp-firma {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding-left: 1.25rem;
+  border-left: 1.5px solid var(--cmp-dorado);
+  font-size: 0.95rem;
+  line-height: 1.25;
+  color: var(--cmp-texto-suave);
+}
+.cmp-firma img { height: 30px; width: auto; }
+
+/* Tablet */
+@media (max-width: 767.98px) {
+  .comprobante-top-band.cmp-cabecera { flex-direction: column; padding: 1.4rem 1.25rem 2.6rem; }
+  .cmp-cuerpo { padding: 1.1rem 1.1rem 1.4rem; }
+  .cmp-partes { grid-template-columns: 1fr; }
+  .cmp-parte + .cmp-parte { border-left: 0; padding-left: 0; border-top: 1px solid var(--cmp-borde); padding-top: 1rem; }
+  .cmp-logistica { grid-template-columns: 1fr; gap: 0.7rem; }
+  .cmp-liquidacion-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ticket-divider.cmp-divisor::before { left: -30px; }
+  .ticket-divider.cmp-divisor::after { right: -30px; }
+}
+/* Celular */
+@media (max-width: 575.98px) {
+  .cmp-acciones > * { flex: 1 1 100%; justify-content: center; }
+  .cmp-codigo-bloque { flex-direction: column; align-items: flex-start; padding: 1rem 1.1rem; }
+  .cmp-patente { padding-left: 0; border-left: 0; text-align: left; border-top: 1px solid var(--cmp-borde); padding-top: 0.8rem; width: 100%; }
+  .cmp-tiempos-datos { grid-template-columns: 1fr; }
+  .cmp-tiempo { flex-direction: row; justify-content: space-between; flex-wrap: wrap; text-align: left; padding: 0.7rem 0.9rem; }
+  .cmp-tiempo > i { display: none; }
+  .qr-ingreso.cmp-qr { flex-direction: column; text-align: center; padding: 1.1rem; }
+  .qr-ingreso-codigo.cmp-qr-codigo { width: min(220px, 70vw); }
+  .cmp-qr-texto { padding-left: 0; border-left: 0; padding-top: 0.9rem; border-top: 1.5px solid var(--cmp-dorado); }
+  .cmp-qr-titulo { justify-content: center; }
+  .cmp-pie { flex-direction: column; align-items: flex-start; }
+  .cmp-firma { padding-left: 0; border-left: 0; }
+}
+
+/* Impresión: tarjeta limpia y QR de tamaño fijo */
+@media print {
+  .cmp-pagina { max-width: none; padding: 0; }
+  .comprobante-card.cmp-tarjeta { border-radius: 0; box-shadow: none !important; }
+  .comprobante-top-band.cmp-cabecera { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .qr-ingreso-codigo.cmp-qr-codigo { width: 35mm; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmp-volver, .cmp-imprimir { transition: none; }
+}

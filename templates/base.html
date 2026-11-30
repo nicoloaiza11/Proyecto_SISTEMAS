@@ -20,9 +20,11 @@
 
   <!-- Sistema Visual SOLTAT -->
   <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+  <!-- Navegación en celulares y tablets (barra inferior global, todos los roles) -->
+  <link rel="stylesheet" href="{% static 'css/nav_movil.css' %}?v=2">
   {% if user.is_authenticated and user.es_productor %}
   <!-- Estilos exclusivos del portal del productor (no afectan a otros roles) -->
-  <link rel="stylesheet" href="{% static 'css/productor.css' %}">
+  <link rel="stylesheet" href="{% static 'css/productor.css' %}?v=18">
   {% endif %}
   {% block extra_head %}{% endblock %}
 </head>
@@ -153,25 +155,8 @@
     {% block content %}{% endblock %}
   </main>
 
-  {% if user.is_authenticated and user.es_productor %}
-  <!-- Navegación inferior del productor en celulares y tablets (mismas rutas que la barra superior) -->
-  {% with rn=request.resolver_match.url_name %}
-  <nav class="prod-nav-inferior d-lg-none" aria-label="Secciones del portal del productor">
-    <a href="{% url 'turnos:mis_turnos' %}" class="{% if rn == 'mis_turnos' %}active{% endif %}"{% if rn == 'mis_turnos' %} aria-current="page"{% endif %}>
-      <i class="bi bi-calendar-check" aria-hidden="true"></i><span>Mis Turnos</span>
-    </a>
-    <a href="{% url 'turnos:solicitar_turno' %}" class="{% if rn == 'solicitar_turno' %}active{% endif %}"{% if rn == 'solicitar_turno' %} aria-current="page"{% endif %}>
-      <i class="bi bi-calendar2-plus" aria-hidden="true"></i><span>Solicitar</span>
-    </a>
-    <a href="{% url 'turnos:registros_historicos' %}" class="{% if rn == 'registros_historicos' %}active{% endif %}"{% if rn == 'registros_historicos' %} aria-current="page"{% endif %}>
-      <i class="bi bi-clock-history" aria-hidden="true"></i><span>Historial</span>
-    </a>
-    <a href="{% url 'turnos:rendimiento' %}" class="{% if rn == 'rendimiento' %}active{% endif %}"{% if rn == 'rendimiento' %} aria-current="page"{% endif %}>
-      <i class="bi bi-bar-chart-line" aria-hidden="true"></i><span>Rendimiento</span>
-    </a>
-  </nav>
-  {% endwith %}
-  {% endif %}
+  <!-- Navegación inferior global en celulares y tablets (según el rol del usuario) -->
+  {% include '_nav_inferior.html' %}
 
   <!-- Pie Institucional -->
   <footer class="footer-soltat">

@@ -252,17 +252,28 @@ class CumplimientoTests(BaseSoltat):
         self.turno_pasado(3, EstadoTurno.CANCELADO, fue_confirmado=False)  # canceló el recorredor
         self.assertEqual(services.evaluar_cumplimiento(self.productor)['cantidad'], 1)
 
-    def test_tres_incumplimientos_bloquean_por_30_dias(self):
+    def test_tres_incumplimientos_bloquean_por_14_dias(self):
         for dias in (2, 4, 6):
             self.turno_pasado(dias, EstadoTurno.CONFIRMADO)
         cumplimiento = services.evaluar_cumplimiento(self.productor)
         self.assertTrue(cumplimiento['bloqueado'])
-        self.assertEqual(cumplimiento['bloqueado_hasta'], self.hoy - timedelta(days=2) + timedelta(days=30))
+        self.assertEqual(cumplimiento['bloqueado_hasta'], self.hoy - timedelta(days=2) + timedelta(days=14))
         with self.assertRaises(services.ProductorBloqueadoError):
             self.solicitar()
         # El recorredor sí puede asignarle un turno
         turno = self.recorredor.asignar_turno(self.productor, 5_000, CorteTabaco.BAJERA, 'AB1', self.manana)
         self.assertEqual(turno.franja_horaria, '06:00 - 08:00')
+
+    def test_bloqueo_dura_exactamente_14_dias(self):
+        for dias in (2, 4, 6):
+            self.turno_pasado(dias, EstadoTurno.CONFIRMADO)
+        ultimo = self.hoy - timedelta(days=2)   # fecha del último incumplimiento
+        dia_13 = services.evaluar_cumplimiento(self.productor, hoy=ultimo + timedelta(days=13))
+        self.assertTrue(dia_13['bloqueado'])
+        self.assertEqual(dia_13['bloqueado_hasta'], ultimo + timedelta(days=14))
+        dia_14 = services.evaluar_cumplimiento(self.productor, hoy=ultimo + timedelta(days=14))
+        self.assertFalse(dia_14['bloqueado'])
+        self.assertEqual(dia_14['nivel'], 'MALO')
 
     def test_vencido_el_bloqueo_queda_malo(self):
         for dias in (40, 45, 50):

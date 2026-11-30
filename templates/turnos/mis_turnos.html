@@ -23,7 +23,7 @@
   <!-- =====================================================================
        Tarjetas de resumen (solo datos que ya entrega el sistema)
        ===================================================================== -->
-  <section class="prod-resumen" aria-label="Resumen">
+  <section class="prod-resumen prod-resumen-3" aria-label="Resumen">
     <!-- Turnos activos: total de la lista de turnos activos -->
     <div class="prod-dato">
       <i class="bi bi-calendar2-week prod-dato-icono" aria-hidden="true"></i>
@@ -51,19 +51,6 @@
     {% endif %}
     {% endwith %}
 
-    <!-- Nivel de cumplimiento -->
-    <div class="prod-dato prod-dato-cumplimiento nivel-{{ cumplimiento.nivel|lower }}">
-      <i class="bi {% if cumplimiento.nivel == 'BUENO' %}bi-shield-check{% elif cumplimiento.bloqueado %}bi-shield-lock{% else %}bi-shield-exclamation{% endif %} prod-dato-icono" aria-hidden="true"></i>
-      <div>
-        <span class="prod-dato-titulo">Cumplimiento: {{ cumplimiento.nivel_display }}</span>
-        <span class="prod-dato-sub">
-          {% if cumplimiento.bloqueado %}Solicitudes bloqueadas hasta el {{ cumplimiento.bloqueado_hasta|date:"d/m/Y" }}
-          {% elif cumplimiento.cantidad %}{{ cumplimiento.cantidad }} incumplimiento{{ cumplimiento.cantidad|pluralize }} en los últimos {{ cumplimiento.ventana_dias }} días
-          {% else %}Sin incumplimientos en los últimos {{ cumplimiento.ventana_dias }} días{% endif %}
-        </span>
-      </div>
-    </div>
-
     <!-- Acceso destacado al formulario existente de solicitud -->
     {% if not cumplimiento.bloqueado %}
     <a class="prod-cta" href="{% url 'turnos:solicitar_turno' %}">
@@ -79,11 +66,20 @@
     {% endif %}
   </section>
 
+  <!-- Consejo de Tabito -->
+  <div class="prod-consejo prod-consejo-ancho" role="note">
+    <img class="tabito-completo" src="{% static 'img/tabito/tabito_recorda.webp' %}" alt="" aria-hidden="true">
+    <div>
+      <strong><i class="bi bi-lightbulb" aria-hidden="true"></i> ¡Recordá!</strong>
+      <p>Revisá la fecha, el horario y la rampa asignada antes de acercarte al centro de acopio.</p>
+    </div>
+  </div>
+
   <div class="row g-4">
     <!-- ===================================================================
          Mis próximos turnos: una tarjeta por turno
          =================================================================== -->
-    <section class="col-lg-8" aria-labelledby="prodTituloTurnos">
+    <section class="col-12" aria-labelledby="prodTituloTurnos">
       <div class="prod-bloque">
         <div class="prod-bloque-cabecera">
           <h2 id="prodTituloTurnos"><i class="bi bi-calendar-check" aria-hidden="true"></i> Mis próximos turnos</h2>
@@ -198,24 +194,6 @@
       </div>
     </section>
 
-    <!-- ===================================================================
-         Columna lateral: cupos, cumplimiento y consejo de Tabito
-         =================================================================== -->
-    <aside class="col-lg-4 d-flex flex-column gap-4" aria-label="Cupos y avisos">
-      {% include 'turnos/_cupos.html' %}
-
-      {% if cumplimiento.nivel != 'BUENO' %}
-        {% include 'turnos/_cumplimiento.html' %}
-      {% endif %}
-
-      <div class="prod-consejo" role="note">
-        <img src="{% static 'img/login/tabito.webp' %}" alt="" aria-hidden="true">
-        <div>
-          <strong><i class="bi bi-lightbulb" aria-hidden="true"></i> ¡Recordá!</strong>
-          <p>Revisá la fecha, el horario y la rampa asignada antes de acercarte al centro de acopio.</p>
-        </div>
-      </div>
-    </aside>
   </div>
 </div>
 {% endblock %}

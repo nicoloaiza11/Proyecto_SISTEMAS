@@ -1,0 +1,51 @@
+{% comment %}
+  Navegación inferior global para celulares y tablets (menos de 992 px).
+  Se incluye una sola vez desde base.html. Usa las mismas rutas, roles y
+  criterio de "activo" que la barra superior; en escritorio no se muestra.
+{% endcomment %}
+{% if user.is_authenticated %}
+{% with rn=request.resolver_match.url_name %}
+<nav class="soltat-nav-inferior d-lg-none" aria-label="Navegación principal">
+  {% if user.es_productor %}
+    <a href="{% url 'turnos:mis_turnos' %}" class="{% if rn == 'mis_turnos' %}active{% endif %}"{% if rn == 'mis_turnos' %} aria-current="page"{% endif %}>
+      <i class="bi bi-calendar-check" aria-hidden="true"></i><span>Mis Turnos</span>
+    </a>
+    <a href="{% url 'turnos:solicitar_turno' %}" class="{% if rn == 'solicitar_turno' %}active{% endif %}"{% if rn == 'solicitar_turno' %} aria-current="page"{% endif %}>
+      <i class="bi bi-calendar2-plus" aria-hidden="true"></i><span>Solicitar</span>
+    </a>
+    <a href="{% url 'turnos:registros_historicos' %}" class="{% if rn == 'registros_historicos' %}active{% endif %}"{% if rn == 'registros_historicos' %} aria-current="page"{% endif %}>
+      <i class="bi bi-clock-history" aria-hidden="true"></i><span>Historial</span>
+    </a>
+    <a href="{% url 'turnos:rendimiento' %}" class="{% if rn == 'rendimiento' %}active{% endif %}"{% if rn == 'rendimiento' %} aria-current="page"{% endif %}>
+      <i class="bi bi-bar-chart-line" aria-hidden="true"></i><span>Rendimiento</span>
+    </a>
+  {% elif user.es_recorredor %}
+    <a href="{% url 'turnos:panel_recorredor' %}" class="{% if rn == 'panel_recorredor' %}active{% endif %}"{% if rn == 'panel_recorredor' %} aria-current="page"{% endif %}>
+      <i class="bi bi-inboxes" aria-hidden="true"></i><span>Solicitudes y Turnos</span>
+    </a>
+    <a href="{% url 'turnos:asignar_turno' %}" class="{% if rn == 'asignar_turno' %}active{% endif %}"{% if rn == 'asignar_turno' %} aria-current="page"{% endif %}>
+      <i class="bi bi-calendar2-plus" aria-hidden="true"></i><span>Asignar Turno</span>
+    </a>
+  {% elif user.es_operador %}
+    <a href="{% url 'turnos:panel_operador' %}" class="{% if rn == 'panel_operador' %}active{% endif %}"{% if rn == 'panel_operador' %} aria-current="page"{% endif %}>
+      <i class="bi bi-truck" aria-hidden="true"></i><span>Garita y Báscula</span>
+    </a>
+    <a href="{% url 'turnos:escanear_qr' %}" class="{% if rn == 'escanear_qr' or rn == 'verificar_ingreso' %}active{% endif %}"{% if rn == 'escanear_qr' or rn == 'verificar_ingreso' %} aria-current="page"{% endif %}>
+      <i class="bi bi-qr-code-scan" aria-hidden="true"></i><span>Escanear QR</span>
+    </a>
+  {% elif user.es_empresa %}
+    <a href="{% url 'turnos:panel_empresa' %}" class="{% if rn == 'panel_empresa' %}active{% endif %}"{% if rn == 'panel_empresa' %} aria-current="page"{% endif %}>
+      <i class="bi bi-layout-wtf" aria-hidden="true"></i><span>Ocupación y Convocatorias</span>
+    </a>
+    <a href="{% url 'turnos:historial_empresa' %}" class="{% if rn == 'historial_empresa' %}active{% endif %}"{% if rn == 'historial_empresa' %} aria-current="page"{% endif %}>
+      <i class="bi bi-clock-history" aria-hidden="true"></i><span>Historial y Comprobantes</span>
+    </a>
+  {% endif %}
+  {% if user.es_administrador %}
+    <a href="{% url 'admin:index' %}">
+      <i class="bi bi-gear" aria-hidden="true"></i><span>Administración</span>
+    </a>
+  {% endif %}
+</nav>
+{% endwith %}
+{% endif %}

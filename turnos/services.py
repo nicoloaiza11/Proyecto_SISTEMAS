@@ -45,7 +45,7 @@ from .whatsapp import armar_aviso, normalizar_telefono
 VENTANA_CUMPLIMIENTO_DIAS = 90   # Período que se evalúa
 UMBRAL_DESVIO_KILOS = 0.20       # Desvío de kilos que cuenta como incumplimiento (20 %)
 INCUMPLIMIENTOS_BLOQUEO = 3      # A partir de cuántos incumplimientos se bloquea
-DIAS_BLOQUEO = 30                # Duración del bloqueo desde el último incumplimiento
+DIAS_BLOQUEO = 14                # Duración del bloqueo desde el último incumplimiento (2 semanas)
 DIAS_DEMORA_MALO = 5             # Días mínimos de demora para productores en nivel MALO
 
 # Rampas: días antes de la entrega en que una rampa se libera para una empresa
@@ -546,7 +546,7 @@ def evaluar_cumplimiento(productor, hoy=None) -> dict:
     0 incumplimientos -> BUENO     (sin restricciones)
     1                 -> REGULAR   (sin restricción horaria)
     2                 -> MALO      (turnos asignados >= 5 días después o al final de la agenda)
-    3 o más           -> BLOQUEADO durante 30 días desde el último
+    3 o más           -> BLOQUEADO durante 14 días desde el último
                                    incumplimiento; pasado ese plazo, MALO.
     """
     hoy = hoy or _hoy()

@@ -1,91 +1,150 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}Historial de Turnos{% endblock %}
 
 {% block content %}
-<div class="container pb-5">
+<div class="container prod-panel prod-historial pb-5">
 
-  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
-    <div>
-      <span class="section-eyebrow"><i class="bi bi-clock-history me-1"></i> Portal del Productor</span>
-      <h1 class="h2 mb-1">Historial de Turnos</h1>
-      <p class="text-muted small mb-0">Todos sus turnos, con su estado y los kilos registrados en báscula.</p>
+  <!-- =====================================================================
+       Encabezado con Tabito (misma estética que Mis Turnos y Solicitar Turno)
+       ===================================================================== -->
+  <section class="prod-bienvenida" aria-labelledby="histTitulo">
+    <img class="prod-bienvenida-tabito tabito-completo" src="{% static 'img/tabito/tabito_historial.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, con una lupa y el registro de sus turnos">
+    <div class="prod-bienvenida-globo hist-globo">
+      <i class="bi bi-clock-history hist-globo-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="histTitulo">Historial de Turnos</h1>
+        <p>Todos sus turnos, con su estado y los kilos registrados en báscula.</p>
+      </div>
     </div>
-    <a href="{% url 'turnos:mis_turnos' %}" class="btn btn-outline-soltat"><i class="bi bi-arrow-left me-1"></i> Mis Turnos</a>
-  </div>
+    <div class="prod-bienvenida-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+  </section>
 
-  <div class="row g-3 mb-4">
-    <div class="col-sm-4"><div class="card-soltat p-3 shadow-sm"><span class="text-muted small d-block">Total</span><span class="h3 fw-bold tabular-nums">{{ total_turnos }}</span></div></div>
-    <div class="col-sm-4"><div class="card-soltat p-3 shadow-sm"><span class="text-muted small d-block">Activos</span><span class="h3 fw-bold tabular-nums" style="color: #9A6B10;">{{ turnos_activos }}</span></div></div>
-    <div class="col-sm-4"><div class="card-soltat p-3 shadow-sm"><span class="text-muted small d-block">Descargados</span><span class="h3 fw-bold tabular-nums" style="color: var(--color-secondary);">{{ turnos_descargados }}</span></div></div>
-  </div>
-
-  <div class="d-flex flex-wrap gap-2 mb-3">
-    <a href="{% url 'turnos:registros_historicos' %}" class="btn btn-sm {% if not estado_filtro %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}" style="border-radius: 20px;">Todos</a>
-    {% for valor, etiqueta in estados_choices %}
-      <a href="?estado={{ valor }}" class="btn btn-sm {% if estado_filtro == valor %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}" style="border-radius: 20px;">{{ etiqueta }}</a>
-    {% endfor %}
-  </div>
-
-  <div class="card-soltat p-0 overflow-hidden shadow-sm">
-    <div class="table-responsive">
-      <table class="table table-soltat prod-tabla-tarjetas align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Código</th>
-            <th>Empresa</th>
-            <th>Fecha y horario</th>
-            <th>Corte</th>
-            <th class="text-end">Estimados</th>
-            <th class="text-end">Reales</th>
-            <th class="text-center">Estado</th>
-            <th class="text-end">Comprobante</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for t in turnos %}
-          <tr>
-            <td data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace fw-bold text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-            <td data-label="Empresa">{{ t.empresa.nombre }}</td>
-            <td data-label="Fecha y horario">
-              {% if t.fecha_entrega %}
-                <span class="tabular-nums">{{ t.fecha_entrega|date:"d/m/Y" }}</span> <span class="text-muted small">· {{ t.horario_display }}</span>{% if t.rampa %} <span class="badge-rampa">{{ t.rampa }}</span>{% endif %}
-              {% else %}
-                <span class="badge bg-light text-secondary border">A confirmar</span>
-              {% endif %}
-            </td>
-            <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
-            <td data-label="Estimados" class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }} kg</td>
-            <td data-label="Reales" class="text-end tabular-nums">
-              {% if t.kilos_reales is not None %}{{ t.kilos_reales|intcomma }} kg
-                <span class="d-block text-muted" style="font-size: 0.72rem;">{{ t.desvio_pct|floatformat:1 }} %</span>
-              {% else %}—{% endif %}
-            </td>
-            <td data-label="Estado" class="text-center">
-              {% include 'turnos/_estado_turno.html' %}
-              {% if t.cancelado_por_ausencia %}<span class="d-block text-muted" style="font-size: 0.72rem;">Por ausencia</span>{% endif %}
-            </td>
-            <td data-label="Comprobante" class="text-end">
-              {% if t.estado == 'DESCARGADO' %}
-                <a href="{% url 'turnos:comprobante' t.codigo %}" class="btn btn-sm btn-outline-soltat">
-                  <i class="bi bi-file-earmark-check me-1"></i>Comprobante
-                </a>
-              {% else %}
-                <a href="{% url 'turnos:comprobante' t.codigo %}" class="btn btn-sm btn-outline-soltat">
-                  <i class="bi bi-eye me-1"></i>Ver
-                </a>
-              {% endif %}
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="8" class="prod-td-vacia text-center text-muted py-4">No hay turnos para mostrar.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <!-- =====================================================================
+       Indicadores (valores que entrega el sistema)
+       ===================================================================== -->
+  <section class="hist-indicadores" aria-label="Resumen del historial">
+    <div class="prod-dato">
+      <i class="bi bi-stack prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Total de turnos</span>
+        <span class="prod-dato-valor">{{ total_turnos }}</span>
+      </div>
     </div>
+    <div class="prod-dato prod-dato-dorado">
+      <i class="bi bi-calendar-check prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Activos</span>
+        <span class="prod-dato-valor hist-valor-activos">{{ turnos_activos }}</span>
+      </div>
+    </div>
+    <div class="prod-dato">
+      <i class="bi bi-download prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Descargados</span>
+        <span class="prod-dato-valor">{{ turnos_descargados }}</span>
+      </div>
+    </div>
+  </section>
 
-    {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring=querystring %}
+  <!-- =====================================================================
+       Filtros por estado (mismos enlaces y parámetros que antes)
+       ===================================================================== -->
+  <div class="hist-barra">
+    <nav class="hist-filtros" aria-label="Filtrar turnos por estado">
+      <a href="{% url 'turnos:registros_historicos' %}" class="hist-filtro{% if not estado_filtro %} activo{% endif %}"{% if not estado_filtro %} aria-current="true"{% endif %}>
+        <i class="bi bi-list-ul" aria-hidden="true"></i> Todos
+      </a>
+      {% for valor, etiqueta in estados_choices %}
+        <a href="?estado={{ valor }}" class="hist-filtro hist-filtro-{{ valor|lower }}{% if estado_filtro == valor %} activo{% endif %}"{% if estado_filtro == valor %} aria-current="true"{% endif %}>
+          {% if valor == 'PENDIENTE' %}<i class="bi bi-hourglass-split" aria-hidden="true"></i>
+          {% elif valor == 'CONFIRMADO' %}<i class="bi bi-check-circle" aria-hidden="true"></i>
+          {% elif valor == 'EN_PLAYA' %}<i class="bi bi-truck" aria-hidden="true"></i>
+          {% elif valor == 'DESCARGADO' %}<i class="bi bi-check2-all" aria-hidden="true"></i>
+          {% else %}<i class="bi bi-x-circle" aria-hidden="true"></i>{% endif %}
+          {{ etiqueta }}
+        </a>
+      {% endfor %}
+    </nav>
+    <a href="{% url 'turnos:mis_turnos' %}" class="prod-enlace"><i class="bi bi-arrow-left" aria-hidden="true"></i> Mis Turnos</a>
+  </div>
+
+  <!-- =====================================================================
+       Tabla del historial: tabla en escritorio, tarjetas en tablet y celular
+       ===================================================================== -->
+  <div class="hist-contenedor">
+    <table class="hist-tabla">
+      <caption class="visually-hidden">Historial de turnos{% if estado_filtro %} filtrado por estado{% endif %}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Código</th>
+          <th scope="col">Empresa</th>
+          <th scope="col">Fecha y horario</th>
+          <th scope="col">Corte</th>
+          <th scope="col" class="text-end">Estimados</th>
+          <th scope="col" class="text-end">Reales</th>
+          <th scope="col" class="text-center">Estado</th>
+          <th scope="col" class="text-end">Comprobante</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in turnos %}
+        <tr class="hist-fila hist-fila-{{ t.estado|lower }}">
+          <td class="hist-codigo" data-label="Código">
+            <a href="{% url 'turnos:comprobante' t.codigo %}">{{ t.codigo }}</a>
+          </td>
+          <td class="hist-empresa" data-label="Empresa">
+            <i class="bi bi-building" aria-hidden="true"></i><span>{{ t.empresa.nombre }}</span>
+          </td>
+          <td class="hist-fecha" data-label="Fecha y horario">
+            {% if t.fecha_entrega %}
+              <span class="hist-fecha-dia"><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ t.fecha_entrega|date:"d/m/Y" }}</span>
+              <span class="hist-fecha-hora"><i class="bi bi-clock" aria-hidden="true"></i> {{ t.horario_display }}{% if t.horario_display %} hs{% endif %}{% if t.rampa %} <span class="badge-rampa">{{ t.rampa }}</span>{% endif %}</span>
+            {% else %}
+              <span class="hist-a-confirmar"><i class="bi bi-calendar2-range" aria-hidden="true"></i> A confirmar</span>
+            {% endif %}
+          </td>
+          <td class="hist-corte" data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+          <td class="hist-kilos text-end" data-label="Estimados"><strong>{{ t.kilos_estimados|intcomma }} kg</strong></td>
+          <td class="hist-reales text-end" data-label="Reales">
+            {% if t.kilos_reales is not None %}
+              <strong>{{ t.kilos_reales|intcomma }} kg</strong>
+              <span class="hist-desvio {% if t.desvio_pct < 0 %}negativo{% elif t.desvio_pct > 0 %}positivo{% endif %}">({% if t.desvio_pct > 0 %}+{% endif %}{{ t.desvio_pct|floatformat:1 }} %)</span>
+            {% else %}<span class="hist-sin-dato" aria-label="Sin registro">—</span>{% endif %}
+          </td>
+          <td class="hist-estado text-center" data-label="Estado">
+            {% include 'turnos/_estado_turno.html' %}
+            {% if t.cancelado_por_ausencia %}<span class="hist-nota">Por ausencia</span>{% endif %}
+          </td>
+          <td class="hist-accion text-end" data-label="Comprobante">
+            {% if t.estado == 'DESCARGADO' %}
+              <a href="{% url 'turnos:comprobante' t.codigo %}" class="prod-btn prod-btn-ver hist-btn">
+                <i class="bi bi-file-earmark-check" aria-hidden="true"></i> Comprobante
+              </a>
+            {% else %}
+              <a href="{% url 'turnos:comprobante' t.codigo %}" class="prod-btn prod-btn-ver hist-btn">
+                <i class="bi bi-eye" aria-hidden="true"></i> Ver
+              </a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr class="hist-vacia"><td colspan="8">
+          <i class="bi bi-inbox" aria-hidden="true"></i> No hay turnos para mostrar.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {# La paginación conserva el filtro de estado elegido (?estado=...&page=N) #}
+    {% if estado_filtro %}
+      {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring='estado='|add:estado_filtro %}
+    {% else %}
+      {% include 'turnos/_paginacion.html' with page_obj=page_obj %}
+    {% endif %}
   </div>
 </div>
 {% endblock %}
