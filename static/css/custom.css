@@ -7,6 +7,7 @@
 /* 1. Paleta de Colores Obligatoria y Tokens Derivados Cálidos */
 :root {
   --color-primary: #173F35;      /* Verde bosque oscuro / Tabaco curado */
+  --navbar-fondo: linear-gradient(180deg, #1A473C 0%, var(--color-primary) 100%); /* Fondo de la barra superior */
   --color-primary-dark: #0F2B24; /* Sombra profunda de bosque */
   --color-primary-soft: #E5EEEB; /* Tinte suave institucional */
   --color-secondary: #6F9863;    /* Verde hoja / Agricultura */
@@ -57,7 +58,7 @@ h1, h2, h3, h4, h5, h6,
    4. NAVBAR Y CO-BRANDING (SOLTAT + 3B SYSTEMS)
    ========================================================================== */
 .navbar-soltat {
-  background: linear-gradient(180deg, #1A473C 0%, var(--color-primary) 100%);
+  background: var(--navbar-fondo);
   border-bottom: 3px solid var(--color-accent);
   box-shadow: 0 4px 16px rgba(15, 43, 36, 0.16);
   padding-top: 0.65rem;

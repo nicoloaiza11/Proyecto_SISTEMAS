@@ -36,7 +36,7 @@
     grid-auto-columns: minmax(0, 1fr);
     gap: 0.25rem;
     padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom));
-    background: #164A2C;
+    background: var(--navbar-fondo); /* mismo fondo que la barra superior */
     border-top: 3px solid #C9A13B;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.18);
@@ -59,6 +59,8 @@
     text-align: center;
     transition: background-color 0.15s ease, color 0.15s ease;
   }
+  /* Productor: su barra superior usa otro verde, la inferior lo acompaña */
+  .rol-productor .soltat-nav-inferior { background: #164A2C; }
   .soltat-nav-inferior a span { overflow-wrap: normal; word-break: normal; hyphens: none; }
   .soltat-nav-inferior a i { font-size: 1.35rem; line-height: 1; }
   .soltat-nav-inferior a:hover { background: rgba(255, 255, 255, 0.1); color: #FFFFFF; }
