@@ -91,16 +91,49 @@ class AgendaOcupadaError(TurnoError):
 logger = logging.getLogger(__name__)
 
 
+# Códigos SQLSTATE de PostgreSQL que indican un conflicto de concurrencia
+# (no un error de datos): conviene reintentar la operación más tarde.
+SQLSTATE_BLOQUEO = {
+    '40P01',  # deadlock_detected: dos transacciones se esperaban mutuamente
+    '55P03',  # lock_not_available: se superó lock_timeout esperando un bloqueo
+    '40001',  # serialization_failure: conflicto con una transacción simultánea
+}
+# Textos de respaldo por si el error no trae el SQLSTATE.
+TEXTOS_BLOQUEO = (
+    'locked',                  # SQLite: 'database is locked' / 'database table is locked'
+    'deadlock detected',       # PostgreSQL 40P01
+    'lock timeout',            # PostgreSQL 55P03 ('canceling statement due to lock timeout')
+    'could not obtain lock',   # PostgreSQL 55P03 (NOWAIT)
+    'could not serialize access',  # PostgreSQL 40001
+)
+
+
+def _sqlstate(error):
+    """SQLSTATE del error original del driver (psycopg lo expone en .sqlstate)."""
+    for causa in (error, error.__cause__, error.__context__):
+        codigo = getattr(causa, 'sqlstate', None) or getattr(causa, 'pgcode', None)
+        if codigo:
+            return codigo
+    return None
+
+
 def _es_bloqueo(error) -> bool:
-    return 'locked' in str(error).lower()
+    """True si el OperationalError es un bloqueo de concurrencia (SQLite o PostgreSQL)."""
+    if _sqlstate(error) in SQLSTATE_BLOQUEO:
+        return True
+    texto = str(error).lower()
+    return any(marca in texto for marca in TEXTOS_BLOQUEO)
 
 
 def sin_bloqueos(funcion):
     """
-    Convierte un bloqueo de la base de datos (SQLite: 'database is locked')
-    en un error de negocio con un mensaje para el usuario, en vez de un
-    error 500. Con transaction_mode IMMEDIATE y timeout 20 s solo ocurre si
-    hay muchas reservas simultáneas durante más de 20 segundos.
+    Convierte un bloqueo de la base de datos en un error de negocio con un
+    mensaje para el usuario, en vez de un error 500.
+    - SQLite: 'database is locked'. Con transaction_mode IMMEDIATE y timeout
+      20 s solo ocurre si hay muchas reservas simultáneas durante más de 20 s.
+    - PostgreSQL: deadlock, espera de bloqueo mayor a lock_timeout
+      (POSTGRES_LOCK_TIMEOUT_MS) o conflicto de serialización. La transacción
+      ya quedó deshecha por completo, así que el usuario puede reintentar.
     """
     @functools.wraps(funcion)
     def envoltura(*args, **kwargs):
@@ -940,6 +973,21 @@ def validar_ingreso(turno, momento=None) -> None:
         raise TurnoError(f'Solo pueden ingresar turnos confirmados (estado actual: {turno.get_estado_display()}).')
 
 
+def turno_bloqueado_para_ingreso(turno_pk):
+    """
+    Consulta que vuelve a leer el turno bloqueando su fila hasta el fin de la
+    transacción. `of=('self',)` bloquea solo la fila de turnos_turno: la relación
+    `ingreso_registrado_por` puede ser nula (LEFT OUTER JOIN) y PostgreSQL no
+    admite FOR UPDATE sobre ese lado del JOIN. En SQLite select_for_update no
+    tiene efecto (la transacción IMMEDIATE ya serializa las escrituras).
+    """
+    return (
+        Turno.objects.select_for_update(of=('self',))
+        .select_related('ingreso_registrado_por')
+        .filter(pk=turno_pk)
+    )
+
+
 @sin_bloqueos
 def registrar_ingreso_garita(operador, turno, momento=None, patente_vehiculo=None) -> Turno:
     """
@@ -952,7 +1000,7 @@ def registrar_ingreso_garita(operador, turno, momento=None, patente_vehiculo=Non
     - Guarda qué operador lo registró.
     """
     with transaction.atomic():
-        actual = Turno.objects.select_for_update().select_related('ingreso_registrado_por').get(pk=turno.pk)
+        actual = turno_bloqueado_para_ingreso(turno.pk).get()
         momento = momento or timezone.now()
         validar_ingreso(actual, momento)
 
