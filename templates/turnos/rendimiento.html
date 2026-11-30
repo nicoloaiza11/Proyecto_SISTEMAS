@@ -4,114 +4,164 @@
 {% block title %}Mi Rendimiento{% endblock %}
 
 {% block content %}
-<div class="container pb-5">
-  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
-    <div>
-      <span class="section-eyebrow"><i class="bi bi-bar-chart-line me-1"></i> Portal del Productor</span>
-      <h1 class="h2 mb-1">Mi Rendimiento</h1>
-      <p class="text-muted small mb-0">Resumen y gráficos para la toma de decisiones según sus entregas descargadas en báscula.</p>
-    </div>
-    <div class="btn-group shadow-sm" role="group" aria-label="Período de análisis">
-      <a href="?periodo=30" class="btn btn-sm {% if periodo == '30' %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}">1 Mes (30 días)</a>
-      <a href="?periodo=90" class="btn btn-sm {% if periodo == '90' %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}">3 Meses (90 días)</a>
-      <a href="?periodo=todo" class="btn btn-sm {% if periodo == 'todo' %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}">Toda la temporada</a>
-    </div>
-  </div>
+<div class="container prod-panel prod-rendimiento pb-5">
 
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="card-soltat p-3 shadow-sm h-100">
-      <span class="text-muted small d-block">Entregas descargadas</span>
-      <span class="h3 fw-bold tabular-nums">{{ total_entregas }}</span>
-    </div></div>
-    <div class="col-6 col-lg-3"><div class="card-soltat p-3 shadow-sm h-100">
-      <span class="text-muted small d-block">Kilos reales / estimados</span>
-      <span class="h5 fw-bold tabular-nums">{{ kilos_reales|intcomma }} / {{ kilos_estimados|intcomma }} kg</span>
-      {% if desvio_medio is not None %}<span class="d-block text-muted small">Desvío medio {{ desvio_medio|floatformat:1 }} %</span>{% endif %}
-    </div></div>
-    <div class="col-6 col-lg-3"><div class="card-soltat p-3 shadow-sm h-100">
-      <span class="text-muted small d-block">Tiempo promedio de espera en planta</span>
-      <span class="h3 fw-bold tabular-nums">{% if espera_media is not None %}{{ espera_media|floatformat:0 }} min{% else %}—{% endif %}</span>
-      <span class="d-block text-muted small">Desde que llega hasta que lo descargan</span>
-    </div></div>
-    <div class="col-6 col-lg-3"><div class="card-soltat p-3 shadow-sm h-100">
-      <span class="text-muted small d-block">Presentismo</span>
-      <span class="h3 fw-bold tabular-nums">{% if presentismo is not None %}{{ presentismo }} %{% else %}—{% endif %}</span>
-      <span class="d-block text-muted small">{{ ausencias }} ausencia{{ ausencias|pluralize }}</span>
-    </div></div>
-  </div>
-
-  <div class="row g-3 mb-4">
-    <div class="col-lg-8"><div class="card-soltat p-4 shadow-sm h-100">
-      <h2 class="h6 fw-bold mb-1"><i class="bi bi-bar-chart me-1"></i> Kilos estimados vs reales</h2>
-      <p class="small text-muted mb-3">Cada entrega descargada: lo que declaró y lo que pesó la báscula. Pase el mouse para ver el desvío.</p>
-      <div class="grafico-caja" style="height: 280px;"><canvas data-grafico="productorKilos" role="img" aria-label="Gráfico de barras de kilos estimados y reales por entrega"></canvas></div>
-    </div></div>
-    <div class="col-lg-4"><div class="card-soltat p-4 shadow-sm h-100">
-      <h2 class="h6 fw-bold mb-1"><i class="bi bi-pie-chart me-1"></i> Entregas por corte</h2>
-      <p class="small text-muted mb-3">Kilos reales entregados de cada corte.</p>
-      <div class="grafico-caja" style="height: 280px;"><canvas data-grafico="productorCortes" role="img" aria-label="Gráfico de anillo de kilos entregados por corte de tabaco"></canvas></div>
-    </div></div>
-    <div class="col-12"><div class="card-soltat p-4 shadow-sm">
-      <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
-        <div>
-          <span class="section-eyebrow">Resultado económico por movimiento</span>
-          <h2 class="h6 fw-bold mb-1">Liquidación obtenida ($) y precio por kilo en cada entrega</h2>
-          <p class="small text-muted mb-0">Entregas con precio cargado en el comprobante. Pase el mouse para ver kilos, precio e importe.</p>
-        </div>
-        <span class="badge-rampa">$ / Entrega</span>
+  <!-- =====================================================================
+       Encabezado con Tabito y selector de período
+       ===================================================================== -->
+  <section class="prod-bienvenida rend-encabezado" aria-labelledby="rendTitulo">
+    <img class="prod-bienvenida-tabito tabito-completo" src="{% static 'img/tabito/tabito_rendimiento.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, mostrando gráficos de rendimiento y un trofeo">
+    <div class="prod-bienvenida-globo rend-globo">
+      <i class="bi bi-bar-chart-line rend-globo-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="rendTitulo">Mi Rendimiento</h1>
+        <p>Resumen y gráficos para la toma de decisiones según sus entregas descargadas en báscula.</p>
       </div>
-      <h3 class="small fw-bold text-muted text-uppercase mb-2">Liquidación (pesos)</h3>
-      <div class="grafico-caja" style="height: 240px;"><canvas data-grafico="productorLiquidacion" role="img" aria-label="Gráfico de barras de la liquidación en pesos de cada entrega"></canvas></div>
-      <h3 class="small fw-bold text-muted text-uppercase mt-4 mb-2">Precio liquidado ($/kg)</h3>
-      <div class="grafico-caja" style="height: 170px;"><canvas data-grafico="productorPrecio" data-datos="productorLiquidacion" role="img" aria-label="Gráfico de línea del precio por kilo de cada entrega"></canvas></div>
-    </div></div>
-    <div class="col-12"><div class="card-soltat p-4 shadow-sm">
-      <h2 class="h6 fw-bold mb-1"><i class="bi bi-hourglass-split me-1"></i> Tiempo de espera en planta</h2>
-      <p class="small text-muted mb-3">Cuánto esperó en cada entrega, desde que llegó a la planta hasta que lo descargaron. La línea punteada es su promedio.</p>
-      <div class="grafico-caja" style="height: 220px;"><canvas data-grafico="productorEspera" role="img" aria-label="Gráfico de barras del tiempo de espera en planta de cada entrega, con su promedio"></canvas></div>
-    </div></div>
-  </div>
-
-  <div class="row g-3 mb-4">
-    <div class="col-md-6">{% include 'turnos/_cumplimiento.html' %}</div>
-    <div class="col-md-6">{% include 'turnos/_cupos.html' %}</div>
-  </div>
-
-  <div class="card-soltat p-0 overflow-hidden shadow-sm">
-    <div class="table-responsive">
-      <table class="table table-soltat prod-tabla-tarjetas align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Código</th><th>Empresa</th><th>Fecha</th><th>Corte</th>
-            <th class="text-end">Estimados</th><th class="text-end">Reales</th><th class="text-end">Desvío</th>
-            <th class="text-end">Espera en planta</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for t in descargados %}
-          <tr>
-            <td data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-            <td data-label="Empresa">{{ t.empresa.nombre }}</td>
-            <td data-label="Fecha" class="tabular-nums">{{ t.fecha_entrega|date:"d/m/Y" }}</td>
-            <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
-            <td data-label="Estimados" class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }}</td>
-            <td data-label="Reales" class="text-end tabular-nums">{{ t.kilos_reales|intcomma }}</td>
-            <td data-label="Desvío" class="text-end tabular-nums">{{ t.desvio_pct|floatformat:1 }} %</td>
-            <td data-label="Espera en planta" class="text-end tabular-nums">{{ t.calcular_tiempo_espera|default:"—" }} min</td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="8" class="prod-td-vacia text-center text-muted py-4">Todavía no tiene entregas descargadas.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
     </div>
-    {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring='periodo='|add:periodo %}
+    <div class="prod-bienvenida-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+
+    <!-- Mismos enlaces y parámetros que antes (?periodo=30 | 90 | todo) -->
+    <nav class="rend-periodo" aria-label="Período de análisis">
+      <a href="?periodo=30" class="{% if periodo == '30' %}activo{% endif %}"{% if periodo == '30' %} aria-current="true"{% endif %}>1 Mes (30 días)</a>
+      <a href="?periodo=90" class="{% if periodo == '90' %}activo{% endif %}"{% if periodo == '90' %} aria-current="true"{% endif %}>3 Meses (90 días)</a>
+      <a href="?periodo=todo" class="{% if periodo == 'todo' %}activo{% endif %}"{% if periodo == 'todo' %} aria-current="true"{% endif %}>Toda la temporada</a>
+    </nav>
+  </section>
+
+  <!-- =====================================================================
+       Indicadores principales (valores del sistema)
+       ===================================================================== -->
+  <section class="rend-indicadores" aria-label="Indicadores principales">
+    <div class="prod-dato">
+      <i class="bi bi-truck prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Entregas descargadas</span>
+        <span class="prod-dato-valor">{{ total_entregas }}</span>
+      </div>
+    </div>
+    <div class="prod-dato prod-dato-dorado">
+      <i class="bi bi-boxes prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Kilos reales / estimados</span>
+        <span class="prod-dato-valor rend-valor-kilos">{{ kilos_reales|intcomma }} / {{ kilos_estimados|intcomma }} kg</span>
+        {% if desvio_medio is not None %}<span class="prod-dato-sub">Desvío medio {{ desvio_medio|floatformat:1 }} %</span>{% endif %}
+      </div>
+    </div>
+    <div class="prod-dato">
+      <i class="bi bi-clock-history prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Tiempo promedio de espera en planta</span>
+        <span class="prod-dato-valor">{% if espera_media is not None %}{{ espera_media|floatformat:0 }} min{% else %}—{% endif %}</span>
+        <span class="prod-dato-sub">Desde que llega hasta que lo descargan</span>
+      </div>
+    </div>
+    <div class="prod-dato prod-dato-dorado">
+      <i class="bi bi-calendar2-check prod-dato-icono" aria-hidden="true"></i>
+      <div>
+        <span class="prod-dato-titulo">Presentismo</span>
+        <span class="prod-dato-valor">{% if presentismo is not None %}{{ presentismo }} %{% else %}—{% endif %}</span>
+        <span class="prod-dato-sub">{{ ausencias }} ausencia{{ ausencias|pluralize }}</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Gráficos
+       ===================================================================== -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-7">
+      <section class="rend-tarjeta h-100" aria-labelledby="rendKilos">
+        <h2 id="rendKilos"><i class="bi bi-bar-chart" aria-hidden="true"></i> Kilos estimados vs reales</h2>
+        <p class="rend-ayuda">Cada entrega descargada: lo que declaró y lo que pesó la báscula. Pase el mouse para ver el desvío.</p>
+        <div class="grafico-caja rend-grafico-alto"><canvas data-grafico="productorKilos" role="img" aria-label="Gráfico de barras de kilos estimados y reales por entrega"></canvas></div>
+      </section>
+    </div>
+    <div class="col-lg-5">
+      <section class="rend-tarjeta h-100" aria-labelledby="rendCortes">
+        <h2 id="rendCortes"><i class="bi bi-pie-chart" aria-hidden="true"></i> Entregas por corte</h2>
+        <p class="rend-ayuda">Kilos reales entregados de cada corte.</p>
+        <div class="grafico-caja rend-grafico-alto"><canvas data-grafico="productorCortes" role="img" aria-label="Gráfico de anillo de kilos entregados por corte de tabaco"></canvas></div>
+      </section>
+    </div>
   </div>
+
+  <section class="rend-tarjeta mb-4" aria-labelledby="rendEconomico">
+    <div class="rend-tarjeta-cabecera">
+      <div>
+        <h2 id="rendEconomico"><i class="bi bi-cash-coin" aria-hidden="true"></i> Resultado económico por movimiento</h2>
+        <p class="rend-ayuda">Liquidación obtenida ($) y precio por kilo en cada entrega. Entregas con precio cargado en el comprobante. Pase el mouse para ver kilos, precio e importe.</p>
+      </div>
+      <span class="rend-etiqueta">$ / Entrega</span>
+    </div>
+    <div class="rend-economico">
+      <div>
+        <h3>Liquidación (pesos)</h3>
+        <div class="grafico-caja rend-grafico-medio"><canvas data-grafico="productorLiquidacion" role="img" aria-label="Gráfico de barras de la liquidación en pesos de cada entrega"></canvas></div>
+      </div>
+      <div>
+        <h3>Precio liquidado ($/kg)</h3>
+        <div class="grafico-caja rend-grafico-medio"><canvas data-grafico="productorPrecio" data-datos="productorLiquidacion" role="img" aria-label="Gráfico de línea del precio por kilo de cada entrega"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-4 mb-4">
+    <div class="col-12">
+      <section class="rend-tarjeta h-100" aria-labelledby="rendEspera">
+        <h2 id="rendEspera"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Tiempo de espera en planta</h2>
+        <p class="rend-ayuda">Cuánto esperó en cada entrega, desde que llegó a la planta hasta que lo descargaron. La línea punteada es su promedio.</p>
+        <div class="grafico-caja rend-grafico-medio"><canvas data-grafico="productorEspera" role="img" aria-label="Gráfico de barras del tiempo de espera en planta de cada entrega, con su promedio"></canvas></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       Tabla de entregas descargadas (en celular, una tarjeta por entrega)
+       ===================================================================== -->
+  <section class="rend-tabla-caja" aria-labelledby="rendEntregas">
+    <h2 id="rendEntregas" class="rend-tabla-titulo"><i class="bi bi-list-check" aria-hidden="true"></i> Entregas descargadas</h2>
+    <table class="rend-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Código</th><th scope="col">Empresa</th><th scope="col">Fecha</th><th scope="col">Corte</th>
+          <th scope="col" class="text-end">Estimados</th><th scope="col" class="text-end">Reales</th><th scope="col" class="text-end">Desvío</th>
+          <th scope="col" class="text-end">Espera en planta</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in descargados %}
+        <tr class="rend-fila">
+          <td class="rend-codigo" data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}">{{ t.codigo }}</a></td>
+          <td class="rend-empresa" data-label="Empresa">{{ t.empresa.nombre }}</td>
+          <td class="rend-fecha" data-label="Fecha">{{ t.fecha_entrega|date:"d/m/Y" }}</td>
+          <td class="rend-corte" data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+          <td class="rend-num" data-label="Estimados">{{ t.kilos_estimados|intcomma }}</td>
+          <td class="rend-num" data-label="Reales"><strong>{{ t.kilos_reales|intcomma }}</strong></td>
+          <td class="rend-num rend-desvio {% if t.desvio_pct < 0 %}negativo{% elif t.desvio_pct > 0 %}positivo{% endif %}" data-label="Desvío">{{ t.desvio_pct|floatformat:1 }} %</td>
+          <td class="rend-num" data-label="Espera en planta">{{ t.calcular_tiempo_espera|default:"—" }} min</td>
+        </tr>
+        {% empty %}
+        <tr class="rend-vacia"><td colspan="8"><i class="bi bi-inbox" aria-hidden="true"></i> Todavía no tiene entregas descargadas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring='periodo='|add:periodo %}
+  </section>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 {{ graficos|json_script:"datos-graficos" }}
+<script>
+  // Ajustes visuales de los gráficos solo para esta pantalla (los datos no cambian).
+  window.SOLTAT_GRAFICOS = {
+    paleta: ['#1E6B3A', '#C9961E', '#3F72C0', '#C4553A'],
+    tamanoFuente: 13,
+    leyendaAnillo: 'auto',
+  };
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="{% static 'js/graficos.js' %}"></script>
+<script src="{% static 'js/graficos.js' %}?v=2"></script>
 {% endblock %}

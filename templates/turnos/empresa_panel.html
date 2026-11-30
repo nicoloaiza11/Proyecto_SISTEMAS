@@ -3,169 +3,221 @@
 
 {% block title %}Ocupación y Convocatorias{% endblock %}
 
-{% block content %}
-<div class="container-fluid px-lg-4 pb-5">
+{% block extra_head %}
+<!-- Estilos propios de esta pantalla (no afectan otros módulos) -->
+<link rel="stylesheet" href="{% static 'css/empresa.css' %}?v=10">
+{% endblock %}
 
-  <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-end mb-4 gap-3">
-    <div>
-      <span class="section-eyebrow"><i class="bi bi-building me-1"></i> {{ empresa.nombre }}</span>
-      <h1 class="h2 mb-1">Ocupación y Convocatorias</h1>
-      <p class="text-muted small mb-0">
+{% block content %}
+<div class="container emp-panel pb-5">
+
+  <!-- =====================================================================
+       Encabezado con Tabito
+       ===================================================================== -->
+  <section class="emp-banner" aria-labelledby="empTitulo">
+    <img class="emp-banner-tabito tabito-completo" src="{% static 'img/tabito/tabito_ocupacion.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, con un celular y un tablero de ocupación">
+    <div class="emp-banner-globo">
+      <i class="bi bi-building emp-banner-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="empTitulo">Ocupación y Convocatorias</h1>
+        <p>Gestioná la ocupación diaria, enviá convocatorias y seguí la recepción de tabaco.</p>
+      </div>
+    </div>
+    <div class="emp-banner-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+  </section>
+
+  <!-- Datos de la empresa y selector de fecha (mismos enlaces y parámetros) -->
+  <div class="emp-barra">
+    <div class="emp-barra-info">
+      <span class="emp-eyebrow"><i class="bi bi-building" aria-hidden="true"></i> {{ empresa.nombre }}</span>
+      <p>
         Capacidad diaria {{ empresa.capacidad_diaria_kg|intcomma }} kg · descarga {{ empresa.velocidad_descarga_kg_hora|intcomma }} kg por hora en cada rampa.
         {% if pendientes %}<strong>{{ pendientes }} solicitud{{ pendientes|pluralize:"es" }} pendiente{{ pendientes|pluralize }}</strong> de confirmar por sus recorredores.{% endif %}
       </p>
     </div>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-      <a href="{% url 'turnos:historial_empresa' %}" class="btn btn-sm btn-outline-soltat">
-        <i class="bi bi-clock-history me-1"></i> Historial y Comprobantes
+    <div class="emp-barra-acciones">
+      <a href="{% url 'turnos:historial_empresa' %}" class="emp-btn-secundario">
+        <i class="bi bi-clock-history" aria-hidden="true"></i> Historial y Comprobantes
       </a>
-      <form method="get" class="d-flex gap-2 align-items-center m-0">
-        <a href="?fecha={{ fecha_anterior }}" class="btn btn-sm btn-outline-soltat"><i class="bi bi-chevron-left"></i></a>
-        <input type="date" name="fecha" value="{{ fecha_iso }}" class="form-control form-control-sm" style="width: auto;" onchange="this.form.submit()">
-        <a href="?fecha={{ fecha_siguiente }}" class="btn btn-sm btn-outline-soltat"><i class="bi bi-chevron-right"></i></a>
-        {% if not es_hoy %}<a href="?fecha={{ hoy_iso }}" class="btn btn-sm btn-outline-soltat">Hoy</a>{% endif %}
+      <form method="get" class="emp-fecha" aria-label="Elegir fecha">
+        <a href="?fecha={{ fecha_anterior }}" class="emp-btn-icono" aria-label="Día anterior" title="Día anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <input type="date" name="fecha" value="{{ fecha_iso }}" class="form-control" aria-label="Fecha" onchange="this.form.submit()">
+        <a href="?fecha={{ fecha_siguiente }}" class="emp-btn-icono" aria-label="Día siguiente" title="Día siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        {% if not es_hoy %}<a href="?fecha={{ hoy_iso }}" class="emp-btn-secundario emp-btn-hoy">Hoy</a>{% endif %}
       </form>
     </div>
   </div>
 
   <div class="row g-4">
-    <div class="col-xl-8">
-      <div class="card-soltat p-4 shadow-sm mb-4">
-        <div class="d-flex justify-content-between align-items-end mb-2">
-          <div>
-            <span class="text-muted small d-block">Ocupación del {{ fecha|date:"d/m/Y" }}</span>
-            <span class="h3 fw-bold tabular-nums">{{ disponibilidad.kilos_ocupados|intcomma }} kg</span>
-            <span class="text-muted">de {{ disponibilidad.capacidad_diaria|intcomma }} kg</span>
+    <!-- ===================================================================
+         A. Ocupación diaria y por hora
+         =================================================================== -->
+    <div class="col-lg-7 col-xl-8">
+      <section class="emp-tarjeta h-100" aria-labelledby="empOcupacion">
+        <div class="emp-ocupacion">
+          <i class="bi bi-truck emp-ocupacion-icono" aria-hidden="true"></i>
+          <div class="emp-ocupacion-datos">
+            <span id="empOcupacion" class="emp-dato-titulo">Ocupación del {{ fecha|date:"d/m/Y" }}</span>
+            <span class="emp-ocupacion-valor"><strong>{{ disponibilidad.kilos_ocupados|intcomma }} kg</strong> de {{ disponibilidad.capacidad_diaria|intcomma }} kg</span>
           </div>
-          <span class="badge {% if disponibilidad.semaforo == 'completo' %}bg-danger{% elif disponibilidad.semaforo == 'alerta' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+          <span class="emp-semaforo emp-semaforo-{{ disponibilidad.semaforo }}">
+            {% if disponibilidad.semaforo == 'completo' %}<i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>{% elif disponibilidad.semaforo == 'alerta' %}<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>{% else %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i>{% endif %}
             {{ disponibilidad.porcentaje_ocupacion }} %
           </span>
         </div>
-        <div class="progress mb-4" style="height: 10px;">
-          <div class="progress-bar" style="width: {{ disponibilidad.porcentaje_ocupacion|stringformat:'f' }}%; background-color: var(--color-primary);"></div>
+        <div class="progress emp-progreso" role="progressbar" aria-label="Ocupación del día" aria-valuenow="{{ disponibilidad.porcentaje_ocupacion|stringformat:'f' }}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-bar emp-progreso-{{ disponibilidad.semaforo }}" style="width: {{ disponibilidad.porcentaje_ocupacion|stringformat:'f' }}%;"></div>
         </div>
 
-        <h2 class="h6 fw-bold mb-1">Ocupación por hora</h2>
-        <p class="small text-muted mb-3">Kilos programados en cada hora del {{ fecha|date:"d/m/Y" }}, según la duración de cada turno, contra lo que pueden descargar las rampas que tiene disponibles en cada hora (las rampas se comparten con otras empresas).</p>
-        <div class="grafico-caja" style="height: 240px;"><canvas data-grafico="empresaHoras" role="img" aria-label="Gráfico de barras de kilos programados por hora"></canvas></div>
-      </div>
-
-      <div class="card-soltat p-4 shadow-sm mb-4">
-        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-3 gap-2">
-          <div>
-            <h2 class="h6 fw-bold mb-1"><i class="bi bi-bar-chart me-1"></i> Kilos recibidos por día</h2>
-            <p class="small text-muted mb-0">Kilos descargados en báscula en el período seleccionado hasta el {{ fecha|date:"d/m/Y" }}, contra la capacidad diaria.</p>
-          </div>
-          <div class="btn-group btn-group-sm" role="group" aria-label="Período de análisis">
-            <a href="?fecha={{ fecha_iso }}&periodo=30" class="btn {% if periodo == '30' or not periodo %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}">1 Mes (30 días)</a>
-            <a href="?fecha={{ fecha_iso }}&periodo=90" class="btn {% if periodo == '90' %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}">3 Meses (90 días)</a>
-          </div>
-        </div>
-        <div class="grafico-caja" style="height: 260px;"><canvas data-grafico="empresaDias" role="img" aria-label="Gráfico de barras de kilos recibidos por día"></canvas></div>
-
-        {% if graficos.resumenDecision %}
-        <div class="row g-2 mt-3 pt-3 border-top">
-          <div class="col-6 col-md-3">
-            <span class="text-muted d-block" style="font-size: 0.75rem;">Total descargado ({{ graficos.resumenDecision.periodo_dias }} d)</span>
-            <span class="fw-bold tabular-nums">{{ graficos.resumenDecision.total_kilos|intcomma }} kg</span>
-          </div>
-          <div class="col-6 col-md-3">
-            <span class="text-muted d-block" style="font-size: 0.75rem;">Promedio diario</span>
-            <span class="fw-bold tabular-nums">{{ graficos.resumenDecision.promedio_diario|intcomma }} kg/día</span>
-          </div>
-          <div class="col-6 col-md-3">
-            <span class="text-muted d-block" style="font-size: 0.75rem;">Ocupación media</span>
-            <span class="fw-bold tabular-nums">{{ graficos.resumenDecision.ocupacion_promedio_pct }} %</span>
-          </div>
-          <div class="col-6 col-md-3">
-            <span class="text-muted d-block" style="font-size: 0.75rem;">Días sobrecapacidad (>100%)</span>
-            <span class="fw-bold tabular-nums {% if graficos.resumenDecision.dias_sobrecargados > 0 %}text-danger{% else %}text-success{% endif %}">
-              {{ graficos.resumenDecision.dias_sobrecargados }} días
-            </span>
-          </div>
-        </div>
-        {% endif %}
-      </div>
-
-      <div class="row g-4 mb-4">
-        <div class="col-12"><div class="card-soltat p-4 shadow-sm h-100">
-          <h2 class="h6 fw-bold mb-1"><i class="bi bi-pie-chart me-1"></i> Recepción por corte</h2>
-          <p class="small text-muted mb-3">Kilos reales recibidos en la temporada.</p>
-          <div class="grafico-caja" style="height: 260px;"><canvas data-grafico="empresaCortes" role="img" aria-label="Gráfico de anillo de kilos recibidos por corte de tabaco"></canvas></div>
-        </div></div>
-      </div>
-
-      <div class="card-soltat p-4 shadow-sm mb-4">
-        <h2 class="h6 fw-bold mb-1"><i class="bi bi-signpost-split me-1"></i> Sus rampas de descarga</h2>
-        <p class="small text-muted mb-3">
-          Horario preferente: <strong>{{ empresa.get_horario_preferente_display }}</strong>.
-          {% if rampas.liberada %}Hoy puede usar cualquiera de sus rampas que esté libre.{% else %}Fuera de ese horario, las rampas de otras empresas se liberan el mismo día de la entrega.{% endif %}
-        </p>
-        {% if rampas.rampas %}
-        {% include 'turnos/_linea_tiempo_rampas.html' with rampas=rampas modo='empresa' %}
-        <div class="d-flex flex-wrap gap-3 small text-muted">
-          <span><span class="leyenda rampa-propia"></span> Turno propio</span>
-          <span><span class="leyenda rampa-otra"></span> Otra empresa</span>
-          <span><span class="leyenda rampa-reservada"></span> Reservada para otra empresa</span>
-          <span><span class="leyenda rampa-libre"></span> Libre</span>
-          <span><span class="leyenda lt-leyenda-preferente"></span> Su horario preferente</span>
-        </div>
-        {% else %}
-        <p class="small text-danger mb-0">No tiene rampas habilitadas. Pida al administrador que se las asigne.</p>
-        {% endif %}
-      </div>
-
-      <div class="card-soltat p-0 overflow-hidden shadow-sm">
-        <div class="table-responsive">
-          <table class="table table-soltat align-middle mb-0">
-            <thead><tr><th>Horario</th><th>Rampa</th><th>Código</th><th>Productor</th><th>Corte</th><th class="text-end">Estimados</th><th class="text-end">Reales</th><th class="text-center">Estado</th><th class="text-end">Comprobante</th></tr></thead>
-            <tbody>
-              {% for t in turnos %}
-              <tr>
-                <td class="tabular-nums text-nowrap">{{ t.horario_display|default:"—" }}<span class="d-block text-muted small">{{ t.duracion_display }}</span></td>
-                <td>{% if t.rampa %}<span class="badge-rampa">{{ t.rampa.numero }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
-                <td><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-                <td>{{ t.productor.get_nombre_completo }}</td>
-                <td>{{ t.get_corte_tabaco_display }}</td>
-                <td class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }}</td>
-                <td class="text-end tabular-nums">{{ t.kilos_reales|default_if_none:"—"|intcomma }}</td>
-                <td class="text-center"><span class="badge-soltat {{ t.badge_class }}">{{ t.get_estado_display }}</span></td>
-                <td class="text-end">
-                  {% if t.estado == 'DESCARGADO' %}
-                    <a href="{% url 'turnos:comprobante' t.codigo %}" class="btn btn-sm btn-outline-soltat">
-                      <i class="bi bi-file-earmark-check me-1"></i>Ver
-                    </a>
-                  {% else %}
-                    <span class="text-muted small">—</span>
-                  {% endif %}
-                </td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="9" class="text-center text-muted py-4">No hay turnos para esta fecha.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring=querystring %}
-      </div>
+        <h2 class="emp-subtitulo"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Ocupación por hora</h2>
+        <p class="emp-ayuda">Kilos programados en cada hora del {{ fecha|date:"d/m/Y" }}, según la duración de cada turno, contra lo que pueden descargar las rampas que tiene disponibles en cada hora (las rampas se comparten con otras empresas).</p>
+        <div class="grafico-caja emp-grafico"><canvas data-grafico="empresaHoras" role="img" aria-label="Gráfico de barras de kilos programados por hora"></canvas></div>
+      </section>
     </div>
 
-    <div class="col-xl-4">
-      <div class="card-soltat p-4 shadow-sm">
-        <h2 class="h5 fw-bold mb-1"><i class="bi bi-megaphone me-1"></i> Nueva convocatoria</h2>
-        <p class="small text-muted">
+    <!-- ===================================================================
+         B. Nueva convocatoria (mismo formulario y validaciones)
+         =================================================================== -->
+    <div class="col-lg-5 col-xl-4">
+      <section class="emp-tarjeta emp-convocatoria h-100" aria-labelledby="empConvocatoria">
+        <h2 id="empConvocatoria" class="emp-titulo"><i class="bi bi-megaphone" aria-hidden="true"></i> Nueva convocatoria</h2>
+        <p class="emp-ayuda">
           Avise por WhatsApp a los productores con cupo qué corte busca recibir. No bloquea turnos de otros cortes.
           {% if empresa.corte_solicitado %}<br>Corte de la última convocatoria: <strong>{{ empresa.get_corte_solicitado_display }}</strong>.{% endif %}
         </p>
         {% include 'turnos/_form_errors.html' %}
         <form method="post">
           {% csrf_token %}
-          {% include 'turnos/_field.html' with field=form.corte_tabaco %}
-          {% include 'turnos/_field.html' with field=form.kilos %}
-          {% include 'turnos/_field.html' with field=form.mensaje %}
-          <button class="btn btn-primary-soltat w-100"><i class="bi bi-whatsapp me-1"></i> Preparar avisos</button>
+          {% for field in form %}
+          <div class="emp-campo{% if field.errors %} emp-con-error{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="emp-opcional">(opcional)</span>{% endif %}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+            {% for e in field.errors %}<p class="emp-error"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ e }}</p>{% endfor %}
+          </div>
+          {% endfor %}
+          <button class="emp-btn-principal"><i class="bi bi-whatsapp" aria-hidden="true"></i> Preparar avisos</button>
         </form>
-      </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================
+         C. Kilos recibidos por día
+         =================================================================== -->
+    <div class="col-lg-7 col-xl-8">
+      <section class="emp-tarjeta h-100" aria-labelledby="empDias">
+        <div class="emp-tarjeta-cabecera">
+          <div>
+            <h2 id="empDias" class="emp-titulo"><i class="bi bi-bar-chart" aria-hidden="true"></i> Kilos recibidos por día</h2>
+            <p class="emp-ayuda mb-0">Kilos descargados en báscula en el período seleccionado hasta el {{ fecha|date:"d/m/Y" }}, contra la capacidad diaria.</p>
+          </div>
+          <nav class="emp-periodo" aria-label="Período de análisis">
+            <a href="?fecha={{ fecha_iso }}&periodo=30" class="{% if periodo == '30' or not periodo %}activo{% endif %}"{% if periodo == '30' or not periodo %} aria-current="true"{% endif %}>1 Mes (30 días)</a>
+            <a href="?fecha={{ fecha_iso }}&periodo=90" class="{% if periodo == '90' %}activo{% endif %}"{% if periodo == '90' %} aria-current="true"{% endif %}>3 Meses (90 días)</a>
+          </nav>
+        </div>
+        <div class="grafico-caja emp-grafico"><canvas data-grafico="empresaDias" role="img" aria-label="Gráfico de barras de kilos recibidos por día"></canvas></div>
+
+        {% if graficos.resumenDecision %}
+        {% with r=graficos.resumenDecision %}
+        <div class="emp-resumen">
+          <div class="emp-resumen-dato">
+            <i class="bi bi-stack" aria-hidden="true"></i>
+            <div><span class="emp-dato-titulo">Total descargado ({{ r.dias }} d)</span><strong class="tabular-nums">{{ r.kilos_totales|intcomma }} kg</strong></div>
+          </div>
+          <div class="emp-resumen-dato">
+            <i class="bi bi-calendar3" aria-hidden="true"></i>
+            <div><span class="emp-dato-titulo">Promedio diario</span><strong class="tabular-nums">{{ r.promedio_diario|intcomma }} kg/día</strong></div>
+          </div>
+          <div class="emp-resumen-dato">
+            <i class="bi bi-calendar-check" aria-hidden="true"></i>
+            <div><span class="emp-dato-titulo">Días con recepción</span><strong class="tabular-nums">{{ r.dias_con_recepcion }} día{{ r.dias_con_recepcion|pluralize }}</strong></div>
+          </div>
+        </div>
+        {% endwith %}
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- ===================================================================
+         D. Recepción por corte
+         =================================================================== -->
+    <div class="col-lg-5 col-xl-4">
+      <section class="emp-tarjeta h-100" aria-labelledby="empCortes">
+        <h2 id="empCortes" class="emp-titulo"><i class="bi bi-pie-chart" aria-hidden="true"></i> Recepción por corte</h2>
+        <p class="emp-ayuda">Kilos reales recibidos en la temporada.</p>
+        <div class="grafico-caja emp-grafico-anillo"><canvas data-grafico="empresaCortes" role="img" aria-label="Gráfico de anillo de kilos recibidos por corte de tabaco"></canvas></div>
+      </section>
+    </div>
+
+    <!-- ===================================================================
+         E. Sus rampas de descarga
+         =================================================================== -->
+    <div class="col-12">
+      <section class="emp-tarjeta" aria-labelledby="empRampas">
+        <h2 id="empRampas" class="emp-titulo"><i class="bi bi-signpost-split" aria-hidden="true"></i> Sus rampas de descarga</h2>
+        <p class="emp-ayuda">
+          Horario preferente: <strong>{{ empresa.get_horario_preferente_display }}</strong>.
+          {% if rampas.liberada %}Hoy puede usar cualquiera de sus rampas que esté libre.{% else %}Fuera de ese horario, las rampas de otras empresas se liberan el mismo día de la entrega.{% endif %}
+        </p>
+        {% if rampas.rampas %}
+        <div class="emp-rampas">
+          <!-- La línea de tiempo se desplaza dentro de su caja en pantallas angostas -->
+          <div class="emp-rampas-linea" tabindex="0" aria-label="Línea de tiempo de las rampas (se puede desplazar)">
+            {% include 'turnos/_linea_tiempo_rampas.html' with rampas=rampas modo='empresa' %}
+          </div>
+          <ul class="emp-leyenda" aria-label="Referencias">
+            <li><span class="leyenda rampa-propia"></span> Turno propio</li>
+            <li><span class="leyenda rampa-otra"></span> Otra empresa</li>
+            <li><span class="leyenda rampa-reservada"></span> Reservada para otra empresa</li>
+            <li><span class="leyenda rampa-libre"></span> Libre</li>
+            <li><span class="leyenda lt-leyenda-preferente"></span> Su horario preferente</li>
+          </ul>
+        </div>
+        {% else %}
+        <p class="emp-sin-rampas"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> No tiene rampas habilitadas. Pida al administrador que se las asigne.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <!-- ===================================================================
+         F. Turnos del día (tabla en escritorio, tarjetas en celular)
+         =================================================================== -->
+    <div class="col-12">
+      <section class="emp-tabla-caja" aria-labelledby="empTurnos">
+        <h2 id="empTurnos" class="emp-titulo"><i class="bi bi-list-check" aria-hidden="true"></i> Turnos del {{ fecha|date:"d/m/Y" }}</h2>
+        <table class="emp-tabla">
+          <thead><tr><th scope="col">Horario</th><th scope="col">Rampa</th><th scope="col">Código</th><th scope="col">Productor</th><th scope="col">Corte</th><th scope="col" class="text-end">Estimados</th><th scope="col" class="text-end">Reales</th><th scope="col" class="text-center">Estado</th><th scope="col" class="text-end">Comprobante</th></tr></thead>
+          <tbody>
+            {% for t in turnos %}
+            <tr class="emp-fila emp-fila-{{ t.estado|lower }}">
+              <td class="emp-horario tabular-nums" data-label="Horario"><span><strong>{{ t.horario_display|default:"—" }}</strong><span class="d-block emp-sub">{{ t.duracion_display }}</span></span></td>
+              <td class="emp-rampa" data-label="Rampa">{% if t.rampa %}<span class="emp-rampa-num">{{ t.rampa.numero }}</span>{% else %}<span class="emp-sub">—</span>{% endif %}</td>
+              <td class="emp-codigo" data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}">{{ t.codigo }}</a></td>
+              <td data-label="Productor">{{ t.productor.get_nombre_completo }}</td>
+              <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+              <td class="emp-num" data-label="Estimados">{{ t.kilos_estimados|intcomma }}</td>
+              <td class="emp-num" data-label="Reales">{{ t.kilos_reales|default_if_none:"—"|intcomma }}</td>
+              <td class="emp-estado text-center" data-label="Estado">{% include 'turnos/_estado_turno.html' %}</td>
+              <td class="emp-accion text-end" data-label="Comprobante">
+                {% if t.estado == 'DESCARGADO' %}
+                  <a href="{% url 'turnos:comprobante' t.codigo %}" class="emp-btn-ver">
+                    <i class="bi bi-file-earmark-check" aria-hidden="true"></i> Ver
+                  </a>
+                {% else %}
+                  <span class="emp-sub">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr class="emp-vacia"><td colspan="9"><i class="bi bi-inbox" aria-hidden="true"></i> No hay turnos para esta fecha.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring=querystring %}
+      </section>
     </div>
   </div>
 </div>
@@ -173,6 +225,14 @@
 
 {% block extra_js %}
 {{ graficos|json_script:"datos-graficos" }}
+<script>
+  // Ajustes visuales de los gráficos solo para esta pantalla (los datos no cambian).
+  window.SOLTAT_GRAFICOS = {
+    paleta: ['#1E6B3A', '#C9961E', '#3F72C0', '#C4553A'],
+    tamanoFuente: 13,
+    leyendaAnillo: 'auto',
+  };
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="{% static 'js/graficos.js' %}"></script>
+<script src="{% static 'js/graficos.js' %}?v=2"></script>
 {% endblock %}

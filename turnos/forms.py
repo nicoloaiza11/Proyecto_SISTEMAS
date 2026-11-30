@@ -92,7 +92,7 @@ class ConvocatoriaForm(forms.Form):
     corte_tabaco = forms.ChoiceField(label='Corte solicitado', choices=CorteTabaco.choices,
                                      widget=forms.Select(attrs={'class': 'form-select'}))
     kilos = forms.IntegerField(label='Kilos buscados', min_value=1,
-                               widget=forms.NumberInput(attrs={'class': 'form-control', 'step': '500'}))
+                               widget=forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'step': '1'}))
     mensaje = forms.CharField(label='Mensaje', required=False, max_length=500,
                               widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 2,
                                                            'placeholder': 'Opcional'}))

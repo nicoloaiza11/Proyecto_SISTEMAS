@@ -1,64 +1,170 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}Solicitar Turno{% endblock %}
 
 {% block content %}
-<div class="container pb-5">
+<div class="container prod-panel prod-solicitar pb-5">
 
-  <div class="mb-4">
-    <span class="section-eyebrow"><i class="bi bi-calendar2-plus me-1"></i> Portal del Productor</span>
-    <h1 class="h2 mb-1">Solicitar Turno</h1>
-    <p class="text-muted small mb-0">
-      Indique la empresa, los kilos estimados, el corte y el dominio de su vehículo.
-      La duración del turno se calcula con los kilos que declare. La fecha y el horario serán asignados y notificados automáticamente por el sistema cuando la empresa confirme su solicitud.
-    </p>
-  </div>
+  <!-- =====================================================================
+       Encabezado con Tabito (misma estética que Mis Turnos)
+       ===================================================================== -->
+  <section class="prod-bienvenida" aria-labelledby="solTitulo">
+    <img class="prod-bienvenida-tabito sol-tabito" src="{% static 'img/login/tabito_turno.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, con un calendario y una tablet para pedir turno">
+    <div class="prod-bienvenida-globo sol-globo">
+      <i class="bi bi-calendar2-plus sol-globo-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="solTitulo">Solicitar Turno</h1>
+        <p>Indique los datos de su producción para solicitar un nuevo turno de acopio.</p>
+      </div>
+    </div>
+    <div class="prod-bienvenida-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+  </section>
 
   <div class="row g-4">
-    <div class="col-lg-7">
-      <div class="card-soltat p-4 shadow-sm">
+    <!-- ===================================================================
+         Formulario de solicitud (elemento principal)
+         =================================================================== -->
+    <section class="col-lg-7" aria-labelledby="solDatos">
+      <div class="prod-bloque sol-formulario">
+        <div class="sol-cabecera">
+          <i class="bi bi-calendar2-plus sol-cabecera-icono" aria-hidden="true"></i>
+          <h2 id="solDatos">Datos de la solicitud</h2>
+        </div>
+        <p class="sol-descripcion">
+          Indique la empresa, los kilos estimados, el corte y el dominio de su vehículo.
+          La duración del turno se calcula con los kilos que declare. La fecha y el horario serán asignados y notificados automáticamente por el sistema cuando la empresa confirme su solicitud.
+        </p>
+
         {% if cumplimiento.bloqueado %}
-          <div class="alert alert-dark mb-0">
-            <i class="bi bi-lock-fill me-1"></i>
-            No puede solicitar turnos hasta el <strong>{{ cumplimiento.bloqueado_hasta|date:"d/m/Y" }}</strong>
-            por incumplimientos recientes. El recorredor de su empresa puede asignarle un turno.
+          <div class="sol-aviso sol-aviso-bloqueado" role="alert">
+            <i class="bi bi-lock-fill" aria-hidden="true"></i>
+            <p>
+              No puede solicitar turnos hasta el <strong>{{ cumplimiento.bloqueado_hasta|date:"d/m/Y" }}</strong>
+              por incumplimientos recientes. El recorredor de su empresa puede asignarle un turno.
+            </p>
           </div>
         {% elif sin_empresas %}
-          <div class="alert alert-warning mb-0">
-            <i class="bi bi-exclamation-triangle me-1"></i>
-            No tiene cupo de temporada asignado con ninguna empresa. Consulte con el recorredor.
+          <div class="sol-aviso sol-aviso-alerta" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <p>No tiene cupo de temporada asignado con ninguna empresa. Consulte con el recorredor.</p>
           </div>
         {% else %}
           {% include 'turnos/_form_errors.html' %}
-          <form method="post" novalidate>
+          <form method="post" novalidate id="solicitudForm">
             {% csrf_token %}
-            <div class="row">
-              <div class="col-md-12 mb-2">{% include 'turnos/_field.html' with field=form.empresa %}</div>
-              <div class="col-md-6 mb-2">{% include 'turnos/_field.html' with field=form.kilos_estimados %}</div>
-              <div class="col-md-6 mb-2">{% include 'turnos/_field.html' with field=form.corte_tabaco %}</div>
-              <div class="col-md-12 mb-3">{% include 'turnos/_field.html' with field=form.patente_vehiculo %}</div>
+
+            <!-- Empresa compradora -->
+            <div class="sol-campo{% if form.empresa.errors %} sol-con-error{% endif %}">
+              <i class="bi bi-building sol-campo-icono" aria-hidden="true"></i>
+              <div class="sol-campo-cuerpo">
+                <label for="{{ form.empresa.id_for_label }}">{{ form.empresa.label }}</label>
+                {{ form.empresa }}
+                {% for e in form.empresa.errors %}<p class="sol-error"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ e }}</p>{% endfor %}
+              </div>
             </div>
 
-            <div id="duracion-estimada" class="alert alert-light border py-2 px-3 small mb-3 d-none" aria-live="polite"></div>
+            <div class="sol-fila">
+              <!-- Kilos estimados -->
+              <div class="sol-campo{% if form.kilos_estimados.errors %} sol-con-error{% endif %}">
+                <i class="bi bi-box-seam sol-campo-icono" aria-hidden="true"></i>
+                <div class="sol-campo-cuerpo">
+                  <label for="{{ form.kilos_estimados.id_for_label }}">{{ form.kilos_estimados.label }}</label>
+                  <div class="sol-kilos">
+                    {{ form.kilos_estimados }}
+                    <span class="sol-unidad" aria-hidden="true">kg</span>
+                  </div>
+                  {% for e in form.kilos_estimados.errors %}<p class="sol-error"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ e }}</p>{% endfor %}
+                </div>
+              </div>
 
-            <div class="alert alert-info py-2 px-3 small mb-3">
-              <i class="bi bi-info-circle me-1"></i>
-              <strong>Asignación automática:</strong> Una vez enviada la solicitud, el recorredor de la empresa la revisará y el sistema le otorgará el día y el horario continuo más próximos disponibles según su nivel de cumplimiento.
+              <!-- Corte de tabaco -->
+              <div class="sol-campo{% if form.corte_tabaco.errors %} sol-con-error{% endif %}">
+                <i class="bi bi-flower1 sol-campo-icono" aria-hidden="true"></i>
+                <div class="sol-campo-cuerpo">
+                  <label for="{{ form.corte_tabaco.id_for_label }}">{{ form.corte_tabaco.label }}</label>
+                  {{ form.corte_tabaco }}
+                  {% for e in form.corte_tabaco.errors %}<p class="sol-error"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ e }}</p>{% endfor %}
+                </div>
+              </div>
             </div>
 
-            <button type="submit" class="btn btn-primary-soltat btn-lg px-4">
-              <i class="bi bi-send me-1"></i> Enviar solicitud de turno
+            <!-- Patente del vehículo (opcional) -->
+            <div class="sol-campo{% if form.patente_vehiculo.errors %} sol-con-error{% endif %}">
+              <i class="bi bi-truck sol-campo-icono" aria-hidden="true"></i>
+              <div class="sol-campo-cuerpo">
+                <label for="{{ form.patente_vehiculo.id_for_label }}">{{ form.patente_vehiculo.label }} <span class="sol-opcional">(opcional)</span></label>
+                {{ form.patente_vehiculo }}
+                {% for e in form.patente_vehiculo.errors %}<p class="sol-error"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ e }}</p>{% endfor %}
+              </div>
+            </div>
+
+            <!-- Duración estimada (la completa el script con los kilos y la empresa) -->
+            <div id="duracion-estimada" class="sol-aviso sol-aviso-duracion d-none" aria-live="polite"></div>
+
+            <div class="sol-aviso sol-aviso-info">
+              <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+              <p><strong>Asignación automática:</strong> Una vez enviada la solicitud, el recorredor de la empresa la revisará y el sistema le otorgará el día y el horario continuo más próximos disponibles según su nivel de cumplimiento.</p>
+            </div>
+
+            <button type="submit" class="sol-enviar" id="btnEnviarSolicitud">
+              <i class="bi bi-send" aria-hidden="true"></i>
+              <span class="sol-enviar-texto">Enviar solicitud de turno</span>
+              <span class="sol-enviar-cargando" aria-hidden="true"><span class="spinner-border spinner-border-sm"></span> Enviando…</span>
             </button>
           </form>
         {% endif %}
       </div>
-    </div>
+    </section>
 
-    <div class="col-lg-5 d-flex flex-column gap-3">
-      {% include 'turnos/_cumplimiento.html' %}
+    <!-- ===================================================================
+         Columna lateral: cumplimiento, cupos y consejo
+         =================================================================== -->
+    <aside class="col-lg-5 d-flex flex-column gap-4" aria-label="Cumplimiento y cupos">
+      <!-- Nivel de cumplimiento (mismos datos que la tarjeta del sistema) -->
+      <div class="sol-cumplimiento nivel-{{ cumplimiento.nivel|lower }}">
+        <div class="sol-cumplimiento-cabecera">
+          <i class="bi {% if cumplimiento.nivel == 'BUENO' %}bi-shield-check{% elif cumplimiento.bloqueado %}bi-shield-lock{% else %}bi-shield-exclamation{% endif %} sol-cumplimiento-icono" aria-hidden="true"></i>
+          <div class="sol-cumplimiento-nivel">
+            <span class="sol-cumplimiento-etiqueta">Nivel de cumplimiento</span>
+            <strong>{{ cumplimiento.nivel_display }}</strong>
+          </div>
+          <span class="sol-cumplimiento-cantidad">
+            {{ cumplimiento.cantidad }} incumplimiento{{ cumplimiento.cantidad|pluralize }} · últimos {{ cumplimiento.ventana_dias }} días
+          </span>
+        </div>
+        <p class="sol-cumplimiento-texto">
+          {% if cumplimiento.bloqueado %}
+            No puede solicitar turnos hasta el <strong>{{ cumplimiento.bloqueado_hasta|date:"d/m/Y" }}</strong>. Solo el recorredor de su empresa puede asignarle turnos.
+          {% elif cumplimiento.nivel == 'MALO' %}
+            Por incumplimientos recientes, sus turnos se asignan con al menos <strong>{{ cumplimiento.dias_demora }} días de demora</strong> (o al final de la agenda). Cumpla sus próximos turnos para mejorar su nivel.
+          {% elif cumplimiento.nivel == 'REGULAR' %}
+            Sin restricción horaria. Evite nuevos incumplimientos para mantener su prioridad de asignación.
+          {% else %}
+            Sin restricciones: accede a todos los horarios y fechas disponibles.
+          {% endif %}
+        </p>
+        {% if cumplimiento.detalle %}
+          <ul class="sol-cumplimiento-detalle">
+            {% for i in cumplimiento.detalle|slice:":4" %}
+              <li>{{ i.fecha|date:"d/m/Y" }} · {{ i.motivo }} ({{ i.turno.codigo }})</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
       {% include 'turnos/_cupos.html' %}
-    </div>
+
+      <div class="prod-consejo" role="note">
+        <img class="tabito-completo" src="{% static 'img/tabito/tabito_recorda.webp' %}" alt="" aria-hidden="true">
+        <div>
+          <strong><i class="bi bi-lightbulb" aria-hidden="true"></i> ¡Recordá!</strong>
+          <p>Revisá los requisitos de tu vehículo y asegurate de declarar correctamente los kilos y el corte.</p>
+        </div>
+      </div>
+    </aside>
   </div>
 </div>
 {% endblock %}
@@ -84,14 +190,34 @@
       const kg = parseInt(kilos.value, 10);
       if (!velocidad || !kg || kg < 50) { caja.classList.add('d-none'); return; }
       const minutos = Math.max(30, Math.ceil(Math.ceil(kg * 60 / velocidad) / 30) * 30);
-      caja.innerHTML = `<i class="bi bi-hourglass-split me-1"></i> <strong>${nf.format(kg)} kg</strong> · ` +
+      caja.innerHTML = `<i class="bi bi-hourglass-split" aria-hidden="true"></i><p><strong>${nf.format(kg)} kg</strong> · ` +
         `duración estimada de la descarga: <strong>${texto(minutos)}</strong> ` +
-        `<span class="text-muted">(${nf.format(velocidad)} kg por hora)</span>`;
+        `<span class="text-muted">(${nf.format(velocidad)} kg por hora)</span></p>`;
       caja.classList.remove('d-none');
     }
     empresa.addEventListener('change', actualizar);
     kilos.addEventListener('input', actualizar);
     actualizar();
+  })();
+
+  // Estado «Enviando…» del botón: solo visual, evita un doble clic accidental.
+  // El formulario se envía igual que antes (mismo método, campos y destino).
+  (function () {
+    const form = document.getElementById('solicitudForm');
+    const boton = document.getElementById('btnEnviarSolicitud');
+    if (!form || !boton) return;
+    form.addEventListener('submit', function () {
+      boton.classList.add('enviando');
+      boton.setAttribute('aria-busy', 'true');
+      // Se desactiva después de que el navegador tomó el envío.
+      setTimeout(function () { boton.disabled = true; }, 0);
+    });
+    // Al volver con «atrás», el botón vuelve a estar disponible.
+    window.addEventListener('pageshow', function () {
+      boton.classList.remove('enviando');
+      boton.removeAttribute('aria-busy');
+      boton.disabled = false;
+    });
   })();
 </script>
 {% endblock %}

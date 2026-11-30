@@ -16,14 +16,18 @@
   if (!fuente) return;
   const datos = JSON.parse(fuente.textContent);
 
-  const SERIE = ['#1f8a68', '#c08a1e', '#3f72c0', '#c4553a'];
+  // Ajustes visuales opcionales que define la página antes de cargar este
+  // archivo (window.SOLTAT_GRAFICOS). Sin ellos, todo queda como siempre.
+  const CFG = window.SOLTAT_GRAFICOS || {};
+  const SERIE = Array.isArray(CFG.paleta) && CFG.paleta.length >= 4
+    ? CFG.paleta : ['#1f8a68', '#c08a1e', '#3f72c0', '#c4553a'];
   const TEXTO = '#263238';
   const TEXTO_SUAVE = '#6b7377';
   const GRILLA = 'rgba(38, 50, 56, 0.08)';
   const REFERENCIA = '#8a9296';
 
   Chart.defaults.font.family = "'Roboto', sans-serif";
-  Chart.defaults.font.size = 12;
+  Chart.defaults.font.size = CFG.tamanoFuente || 12;
   Chart.defaults.color = TEXTO_SUAVE;
   Chart.defaults.plugins.legend.labels.usePointStyle = true;
   Chart.defaults.plugins.legend.labels.boxWidth = 8;
@@ -97,9 +101,19 @@
     },
     options: {
       cutout: '62%',
+      // Con leyendaAnillo 'auto': leyenda a la derecha si hay lugar, abajo si no.
+      onResize: CFG.leyendaAnillo === 'auto'
+        ? (chart, size) => {
+          const pos = size.width >= 420 ? 'right' : 'bottom';
+          if (chart.options.plugins.legend.position !== pos) {
+            chart.options.plugins.legend.position = pos;
+            chart.update('none');
+          }
+        }
+        : undefined,
       plugins: {
         legend: {
-          position: 'bottom',
+          position: CFG.leyendaAnillo === 'auto' && window.matchMedia('(min-width: 576px)').matches ? 'right' : 'bottom',
           labels: {
             generateLabels: (chart) => Chart.overrides.doughnut.plugins.legend.labels
               .generateLabels(chart)

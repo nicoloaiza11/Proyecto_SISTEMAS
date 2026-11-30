@@ -1,0 +1,89 @@
+/* =============================================================================
+   SOLTAT · Navegación en celulares y tablets (todas las vistas y roles)
+   Todo está dentro de @media (max-width: 991.98px): en escritorio no cambia nada.
+   ============================================================================= */
+@media (max-width: 991.98px) {
+  /* --- Barra superior: sin menú hamburguesa; quedan logo, usuario y Salir --- */
+  .navbar-soltat .navbar-toggler { display: none !important; }
+  .navbar-soltat > .container-fluid { flex-wrap: nowrap; gap: 0.5rem; }
+  .navbar-soltat #navbarSoltatNav {
+    display: flex !important;
+    flex-basis: auto;
+    flex-grow: 0;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-left: auto;
+  }
+  .navbar-soltat #navbarSoltatNav .navbar-nav { display: none; }
+  .navbar-soltat #navbarSoltatNav > .d-flex { flex-wrap: nowrap !important; margin-top: 0 !important; justify-content: flex-end; min-width: 0; }
+  .navbar-soltat .brand-lockup + .brand-divider { display: none !important; }
+  .navbar-soltat > .container-fluid > .d-flex:first-child { margin-right: 0 !important; flex-shrink: 0; }
+  /* Botón de marcas demo: solo el ícono */
+  .navbar-soltat #btnToggleProtoMarkers { min-height: 40px; min-width: 40px; justify-content: center; }
+  .navbar-soltat #labelProtoToggle { display: none; }
+  /* Usuario compacto */
+  .navbar-soltat .user-session-chip { min-width: 0; max-width: 220px; }
+  .navbar-soltat .user-session-chip > div { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .navbar-soltat .user-session-chip strong { overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; max-width: 100%; }
+  .navbar-soltat a[href$="/logout/"] { flex-shrink: 0; min-height: 40px; display: inline-flex; align-items: center; }
+
+  /* --- Barra inferior fija --- */
+  .soltat-nav-inferior {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+    padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom));
+    background: #164A2C;
+    border-top: 3px solid #C9A13B;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.18);
+  }
+  .soltat-nav-inferior a {
+    min-height: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.3rem 0.25rem;
+    border-radius: 12px;
+    color: rgba(255, 255, 255, 0.92);
+    text-decoration: none;
+    font-family: 'Montserrat', sans-serif;
+    font-weight: 600;
+    font-size: 0.78rem;
+    line-height: 1.15;
+    text-align: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .soltat-nav-inferior a span { overflow-wrap: normal; word-break: normal; hyphens: none; }
+  .soltat-nav-inferior a i { font-size: 1.35rem; line-height: 1; }
+  .soltat-nav-inferior a:hover { background: rgba(255, 255, 255, 0.1); color: #FFFFFF; }
+  .soltat-nav-inferior a.active { background: #C9A13B; color: #164A2C; font-weight: 700; }
+  .soltat-nav-inferior a:focus-visible { outline: 3px solid #F3D88A; outline-offset: 2px; }
+
+  /* Espacio para que la barra no tape el final de la página (footer incluido) */
+  body:has(.soltat-nav-inferior) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 575.98px) {
+  /* En celulares angostos: logo más chico y usuario solo con el nombre */
+  .navbar-soltat .brand-lockup img { height: 26px !important; }
+  .navbar-soltat .user-session-chip { max-width: 140px; padding: 0.3rem 0.6rem; }
+  .navbar-soltat .user-session-chip .text-white-50 { display: none; }
+  .navbar-soltat a[href$="/logout/"] { padding-left: 0.6rem !important; padding-right: 0.6rem !important; }
+}
+@media (max-width: 400px) {
+  .navbar-soltat .user-session-chip { max-width: 112px; }
+  .soltat-nav-inferior { gap: 0.15rem; padding-left: 0.25rem; padding-right: 0.25rem; }
+  .soltat-nav-inferior a { font-size: 0.72rem; padding-left: 0.1rem; padding-right: 0.1rem; letter-spacing: -0.01em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .soltat-nav-inferior a { transition: none; }
+}

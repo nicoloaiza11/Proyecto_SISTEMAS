@@ -1,142 +1,154 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}Historial y Comprobantes · {{ empresa.nombre }}{% endblock %}
 
-{% block content %}
-<div class="container-fluid px-lg-4 pb-5">
+{% block extra_head %}
+<!-- Mismos estilos del portal de Empresa de Acopio (limitados a .emp-panel) -->
+<link rel="stylesheet" href="{% static 'css/empresa.css' %}?v=10">
+{% endblock %}
 
-  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
-    <div>
-      <span class="section-eyebrow"><i class="bi bi-clock-history me-1"></i> {{ empresa.nombre }} · Portal de Acopio</span>
-      <h1 class="h2 mb-1">Historial y Comprobantes</h1>
-      <p class="text-muted small mb-0">Consulte el registro histórico de turnos y acceda a los comprobantes oficiales de pesaje y liquidación.</p>
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 emp-panel emp-historial pb-5">
+
+  <!-- =====================================================================
+       Encabezado con Tabito
+       ===================================================================== -->
+  <section class="emp-banner" aria-labelledby="ehTitulo">
+    <img class="emp-banner-tabito tabito-completo" src="{% static 'img/tabito/tabito_comprobantes.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, con un comprobante de pesaje y el historial de turnos">
+    <div class="emp-banner-globo">
+      <i class="bi bi-clipboard-check emp-banner-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="ehTitulo">Historial y Comprobantes</h1>
+        <p>Consultá el registro histórico de turnos y accedé a los comprobantes oficiales de pesaje y liquidación.</p>
+      </div>
     </div>
-    <a href="{% url 'turnos:panel_empresa' %}" class="btn btn-outline-soltat">
-      <i class="bi bi-arrow-left me-1"></i> Ocupación y Convocatorias
+    <div class="emp-banner-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+  </section>
+
+  <div class="emp-barra">
+    <span class="emp-eyebrow"><i class="bi bi-clock-history" aria-hidden="true"></i> {{ empresa.nombre }} · Portal de Acopio</span>
+    <a href="{% url 'turnos:panel_empresa' %}" class="emp-btn-secundario">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i> Ocupación y Convocatorias
     </a>
   </div>
 
-  <div class="row g-3 mb-4">
-    <div class="col-sm-4">
-      <div class="card-soltat p-3 shadow-sm">
-        <span class="text-muted small d-block">Total de turnos</span>
-        <span class="h3 fw-bold tabular-nums">{{ total_turnos }}</span>
-      </div>
+  <!-- Indicadores (valores que entrega el sistema) -->
+  <section class="eh-indicadores" aria-label="Resumen del historial">
+    <div class="eh-dato">
+      <i class="bi bi-calendar3 eh-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Total de turnos</span><strong>{{ total_turnos }}</strong></div>
     </div>
-    <div class="col-sm-4">
-      <div class="card-soltat p-3 shadow-sm">
-        <span class="text-muted small d-block">Turnos activos / en curso</span>
-        <span class="h3 fw-bold tabular-nums" style="color: #9A6B10;">{{ turnos_activos }}</span>
-      </div>
+    <div class="eh-dato eh-dato-dorado">
+      <i class="bi bi-play-circle eh-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Turnos activos / en curso</span><strong>{{ turnos_activos }}</strong></div>
     </div>
-    <div class="col-sm-4">
-      <div class="card-soltat p-3 shadow-sm">
-        <span class="text-muted small d-block">Descargados con Comprobante</span>
-        <span class="h3 fw-bold tabular-nums" style="color: var(--color-secondary);">{{ turnos_descargados }}</span>
-      </div>
+    <div class="eh-dato">
+      <i class="bi bi-check-circle eh-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Descargados con Comprobante</span><strong>{{ turnos_descargados }}</strong></div>
     </div>
-  </div>
+  </section>
 
-  <div class="d-flex flex-wrap gap-2 mb-3">
-    <a href="{% url 'turnos:historial_empresa' %}" class="btn btn-sm {% if not estado_filtro %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}" style="border-radius: 20px;">Todos</a>
+  <!-- Filtros por estado (mismos enlaces y parámetros que antes) -->
+  <nav class="eh-filtros" aria-label="Filtrar turnos por estado">
+    <a href="{% url 'turnos:historial_empresa' %}" class="eh-filtro{% if not estado_filtro %} activo{% endif %}"{% if not estado_filtro %} aria-current="true"{% endif %}>
+      <i class="bi bi-stack" aria-hidden="true"></i> Todos
+    </a>
     {% for valor, etiqueta in estados_choices %}
-      <a href="?estado={{ valor }}" class="btn btn-sm {% if estado_filtro == valor %}btn-primary-soltat{% else %}btn-outline-soltat{% endif %}" style="border-radius: 20px;">{{ etiqueta }}</a>
+      <a href="?estado={{ valor }}" class="eh-filtro eh-filtro-{{ valor|lower }}{% if estado_filtro == valor %} activo{% endif %}"{% if estado_filtro == valor %} aria-current="true"{% endif %}>
+        {% if valor == 'PENDIENTE' %}<i class="bi bi-hourglass-split" aria-hidden="true"></i>
+        {% elif valor == 'CONFIRMADO' %}<i class="bi bi-check-lg" aria-hidden="true"></i>
+        {% elif valor == 'EN_PLAYA' %}<i class="bi bi-truck" aria-hidden="true"></i>
+        {% elif valor == 'DESCARGADO' %}<i class="bi bi-download" aria-hidden="true"></i>
+        {% else %}<i class="bi bi-x-circle" aria-hidden="true"></i>{% endif %}
+        {{ etiqueta }}
+      </a>
     {% endfor %}
-  </div>
+  </nav>
 
-  <div class="card-soltat p-0 overflow-hidden shadow-sm">
-    <div class="table-responsive">
-      <table class="table table-soltat align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Código</th>
-            <th>Productor</th>
-            <th>Fecha y horario</th>
-            <th>Corte recibido</th>
-            <th class="text-end">Kilos estimados</th>
-            <th class="text-end">Kilos reales</th>
-            <th class="text-end">Precio acordado</th>
-            <th class="text-end">Importe liquidado</th>
-            <th class="text-center">Estado</th>
-            <th class="text-end">Comprobante</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for t in turnos %}
-          <tr>
-            <td>
-              <a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace fw-bold text-decoration-none" style="color: var(--color-primary);">
-                {{ t.codigo }}
-              </a>
-            </td>
-            <td>
+  <!-- Tabla (tarjetas en tablet y celular) -->
+  <section class="emp-tabla-caja eh-tabla-caja" aria-label="Historial de turnos">
+    <table class="emp-tabla eh-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Código</th>
+          <th scope="col">Productor</th>
+          <th scope="col">Fecha y horario</th>
+          <th scope="col">Corte recibido</th>
+          <th scope="col" class="text-end">Kilos estimados</th>
+          <th scope="col" class="text-end">Kilos reales</th>
+          <th scope="col" class="text-end">Precio acordado</th>
+          <th scope="col" class="text-end">Importe liquidado</th>
+          <th scope="col" class="text-center">Estado</th>
+          <th scope="col" class="text-end">Comprobante</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in turnos %}
+        <tr class="emp-fila emp-fila-{{ t.estado|lower }}">
+          <td class="emp-codigo" data-label="Código">
+            <a href="{% url 'turnos:comprobante' t.codigo %}">{{ t.codigo }}</a>
+          </td>
+          <td class="eh-productor" data-label="Productor">
+            <span>
               <strong>{{ t.productor.get_nombre_completo }}</strong>
-              <span class="d-block text-muted small">CUIT/DNI: {{ t.productor.cuit_dni }}</span>
-            </td>
-            <td>
-              {% if t.fecha_entrega %}
-                <span class="tabular-nums">{{ t.fecha_entrega|date:"d/m/Y" }}</span>
-                <span class="text-muted small d-block">{{ t.horario_display }} hs{% if t.rampa %} <span class="badge-rampa">{{ t.rampa }}</span>{% endif %}</span>
-              {% else %}
-                <span class="badge bg-light text-secondary border">A confirmar</span>
-              {% endif %}
-            </td>
-            <td>
-              {% if t.comprobante %}
-                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{{ t.comprobante.get_corte_tabaco_display }}</span>
-              {% else %}
-                <span>{{ t.get_corte_tabaco_display }} (estimado)</span>
-              {% endif %}
-            </td>
-            <td class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }} kg</td>
-            <td class="text-end tabular-nums">
-              {% if t.kilos_reales is not None %}
-                <strong>{{ t.kilos_reales|intcomma }} kg</strong>
-                <span class="d-block text-muted" style="font-size: 0.72rem;">Desvío: {{ t.desvio_pct|floatformat:1 }} %</span>
-              {% else %}
-                —
-              {% endif %}
-            </td>
-            <td class="text-end tabular-nums">
-              {% if t.comprobante and t.comprobante.precio %}
-                $ {{ t.comprobante.precio|floatformat:"2g" }}
-              {% else %}
-                —
-              {% endif %}
-            </td>
-            <td class="text-end tabular-nums">
-              {% if t.comprobante and t.comprobante.importe %}
-                <strong style="color: var(--color-primary);">$ {{ t.comprobante.importe|floatformat:"2g" }}</strong>
-              {% else %}
-                —
-              {% endif %}
-            </td>
-            <td class="text-center">
-              <span class="badge-soltat {{ t.badge_class }}">{{ t.get_estado_display }}</span>
-            </td>
-            <td class="text-end">
-              {% if t.comprobante %}
-                <a href="{% url 'turnos:comprobante' t.codigo %}" class="btn btn-sm btn-primary-soltat">
-                  <i class="bi bi-file-earmark-check me-1"></i>Ver Comprobante
-                </a>
-              {% else %}
-                <a href="{% url 'turnos:comprobante' t.codigo %}" class="btn btn-sm btn-outline-soltat">
-                  <i class="bi bi-eye me-1"></i>Ficha de Turno
-                </a>
-              {% endif %}
-            </td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="10" class="text-center text-muted py-4">No hay turnos registrados en este criterio.</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+              <span class="d-block emp-sub">CUIT/DNI: {{ t.productor.cuit_dni }}</span>
+            </span>
+          </td>
+          <td class="eh-fecha" data-label="Fecha y horario">
+            {% if t.fecha_entrega %}
+              <span>
+                <span class="d-block eh-fecha-dia"><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ t.fecha_entrega|date:"d/m/Y" }}</span>
+                <span class="d-block emp-sub"><i class="bi bi-clock" aria-hidden="true"></i> {{ t.horario_display }} hs</span>
+                {% if t.rampa %}<span class="badge-rampa">{{ t.rampa }}</span>{% endif %}
+              </span>
+            {% else %}
+              <span class="eh-a-confirmar">A confirmar</span>
+            {% endif %}
+          </td>
+          <td class="eh-corte" data-label="Corte recibido">
+            {% if t.comprobante %}
+              <span class="eh-corte-real"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> {{ t.comprobante.get_corte_tabaco_display }}</span>
+            {% else %}
+              <span>{{ t.get_corte_tabaco_display }} <span class="emp-sub">(estimado)</span></span>
+            {% endif %}
+          </td>
+          <td class="emp-num" data-label="Kilos estimados">{{ t.kilos_estimados|intcomma }} kg</td>
+          <td class="emp-num" data-label="Kilos reales">
+            {% if t.kilos_reales is not None %}
+              <span><strong>{{ t.kilos_reales|intcomma }} kg</strong>
+              <span class="d-block emp-sub">Desvío: {{ t.desvio_pct|floatformat:1 }} %</span></span>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td class="emp-num" data-label="Precio acordado">
+            {% if t.comprobante and t.comprobante.precio %}$ {{ t.comprobante.precio|floatformat:"2g" }}{% else %}—{% endif %}
+          </td>
+          <td class="emp-num" data-label="Importe liquidado">
+            {% if t.comprobante and t.comprobante.importe %}<strong class="eh-importe">$ {{ t.comprobante.importe|floatformat:"2g" }}</strong>{% else %}—{% endif %}
+          </td>
+          <td class="emp-estado text-center" data-label="Estado">{% include 'turnos/_estado_turno.html' %}</td>
+          <td class="emp-accion text-end" data-label="Comprobante">
+            {% if t.comprobante %}
+              <a href="{% url 'turnos:comprobante' t.codigo %}" class="eh-btn eh-btn-comprobante">
+                <i class="bi bi-file-earmark-check" aria-hidden="true"></i> Ver Comprobante
+              </a>
+            {% else %}
+              <a href="{% url 'turnos:comprobante' t.codigo %}" class="eh-btn">
+                <i class="bi bi-eye" aria-hidden="true"></i> Ficha de Turno
+              </a>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr class="emp-vacia"><td colspan="10"><i class="bi bi-inbox" aria-hidden="true"></i> No hay turnos registrados en este criterio.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
     {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring=querystring %}
-  </div>
-
+  </section>
 </div>
 {% endblock %}
