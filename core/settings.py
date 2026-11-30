@@ -5,7 +5,8 @@ Sistema de Optimización Logística y Turnos de Acopio Tabacalero.
 
 from pathlib import Path
 import os
-import tempfile
+
+from core.base_datos import configuracion_base_datos
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -75,37 +76,10 @@ TEMPLATES = [
 WSGI_APPLICATION = 'core.wsgi.application'
 
 # Database
-# Cambia DB_ENGINE=postgres en el archivo .env para conectar directamente con tu servidor PostgreSQL 18 (pgAdmin 4)
-DB_ENGINE = os.environ.get('DB_ENGINE', 'sqlite').lower()
-
-if DB_ENGINE in ('postgres', 'postgresql'):
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.environ.get('POSTGRES_DB', 'soltat_db'),
-            'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
-            'HOST': os.environ.get('POSTGRES_HOST', 'localhost'),
-            'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-        }
-    }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-            'OPTIONS': {
-                # Cada transacción toma el bloqueo de escritura al empezar: las
-                # reservas simultáneas se atienden de a una (sin superar la
-                # capacidad diaria) y esperan hasta 20 s en vez de fallar.
-                'transaction_mode': 'IMMEDIATE',
-                'timeout': 20,
-            },
-            # Los tests usan una base en archivo (no en memoria) para poder
-            # probar reservas simultáneas desde varios hilos.
-            'TEST': {'NAME': os.path.join(tempfile.gettempdir(), 'soltat_test.sqlite3')},
-        }
-    }
+# Por defecto SQLite (db.sqlite3). Para PostgreSQL: DB_ENGINE=postgres y las
+# variables POSTGRES_* en el archivo .env (ver .env.example y core/base_datos.py).
+DB_ENGINE = (os.environ.get('DB_ENGINE') or 'sqlite').strip().lower()
+DATABASES = configuracion_base_datos(os.environ, BASE_DIR)
 
 # Modelo de Usuario Personalizado
 AUTH_USER_MODEL = 'accounts.Usuario'
