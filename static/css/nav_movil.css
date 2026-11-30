@@ -18,9 +18,6 @@
   .navbar-soltat #navbarSoltatNav > .d-flex { flex-wrap: nowrap !important; margin-top: 0 !important; justify-content: flex-end; min-width: 0; }
   .navbar-soltat .brand-lockup + .brand-divider { display: none !important; }
   .navbar-soltat > .container-fluid > .d-flex:first-child { margin-right: 0 !important; flex-shrink: 0; }
-  /* Botón de marcas demo: solo el ícono */
-  .navbar-soltat #btnToggleProtoMarkers { min-height: 40px; min-width: 40px; justify-content: center; }
-  .navbar-soltat #labelProtoToggle { display: none; }
   /* Usuario compacto */
   .navbar-soltat .user-session-chip { min-width: 0; max-width: 220px; }
   .navbar-soltat .user-session-chip > div { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -75,12 +72,12 @@
 @media (max-width: 575.98px) {
   /* En celulares angostos: logo más chico y usuario solo con el nombre */
   .navbar-soltat .brand-lockup img { height: 26px !important; }
-  .navbar-soltat .user-session-chip { max-width: 140px; padding: 0.3rem 0.6rem; }
+  .navbar-soltat .user-session-chip { max-width: 180px; padding: 0.3rem 0.6rem; }
   .navbar-soltat .user-session-chip .text-white-50 { display: none; }
   .navbar-soltat a[href$="/logout/"] { padding-left: 0.6rem !important; padding-right: 0.6rem !important; }
 }
 @media (max-width: 400px) {
-  .navbar-soltat .user-session-chip { max-width: 112px; }
+  .navbar-soltat .user-session-chip { max-width: 160px; }
   .soltat-nav-inferior { gap: 0.15rem; padding-left: 0.25rem; padding-right: 0.25rem; }
   .soltat-nav-inferior a { font-size: 0.72rem; padding-left: 0.1rem; padding-right: 0.1rem; letter-spacing: -0.01em; }
 }

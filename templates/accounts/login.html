@@ -8,7 +8,7 @@
 {% block main_class %}p-0 m-0{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/login.css' %}">
+<link rel="stylesheet" href="{% static 'css/login.css' %}?v=2">
 {% endblock %}
 
 {% block content %}
@@ -93,27 +93,6 @@
           <i class="bi bi-arrow-right" aria-hidden="true"></i>
         </button>
       </form>
-
-      <!-- Accesos de demostración: ingresan con los usuarios de prueba sin escribir la clave -->
-      <h2 class="lg-demo-titulo">Accesos de demostración</h2>
-      <div class="lg-demos">
-        <button type="button" class="lg-demo" onclick="quickLogin('20345678901', 'productor123')">
-          <i class="bi bi-person-badge-fill lg-demo-icono productor" aria-hidden="true"></i>
-          <span class="lg-demo-texto">
-            <strong>Entrar como Productor</strong>
-            <small>CUIT 20345678901</small>
-          </span>
-          <i class="bi bi-arrow-right lg-demo-flecha" aria-hidden="true"></i>
-        </button>
-        <button type="button" class="lg-demo" onclick="quickLogin('30554433221', 'empresa123')">
-          <i class="bi bi-house-gear-fill lg-demo-icono acopio" aria-hidden="true"></i>
-          <span class="lg-demo-texto">
-            <strong>Entrar como Acopio</strong>
-            <small>Cooperativa Jujuy</small>
-          </span>
-          <i class="bi bi-arrow-right lg-demo-flecha" aria-hidden="true"></i>
-        </button>
-      </div>
 
       <div class="lg-pie">
         <span>Desarrollado por</span>
@@ -206,17 +185,5 @@
       });
     }
   });
-
-  // 3. Inicio de sesión rápido para demostración
-  function quickLogin(usuario, clave) {
-    const idInput = document.getElementById('{{ form.identificador.id_for_label }}');
-    const pwdInput = document.getElementById('{{ form.password.id_for_label }}');
-    const form = document.getElementById('loginMainForm');
-    if (idInput && pwdInput && form) {
-      idInput.value = usuario;
-      pwdInput.value = clave;
-      form.submit();
-    }
-  }
 </script>
 {% endblock %}
