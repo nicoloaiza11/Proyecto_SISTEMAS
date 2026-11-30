@@ -3,50 +3,88 @@
 
 {% block title %}Escanear QR{% endblock %}
 
+{% block extra_head %}
+<!-- Estilos del portal de Empresa (limitados a .emp-panel) + propios del Operador (.op-panel) -->
+<link rel="stylesheet" href="{% static 'css/empresa.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/operador.css' %}?v=6">
+{% endblock %}
+
 {% block content %}
-<div class="container pb-5" style="max-width: 720px;">
-  <div class="mb-4">
-    <span class="section-eyebrow"><i class="bi bi-qr-code-scan me-1"></i> Operador · Garita</span>
-    <h1 class="h2 mb-1">Escanear QR del comprobante</h1>
-    <p class="text-muted small mb-0">
-      Apunte la cámara al código QR del comprobante. Se abrirán los datos del turno para verificarlos;
-      el ingreso se registra solo cuando usted presiona «Registrar ingreso».
-    </p>
+<div class="container emp-panel op-panel op-qr pb-5">
+
+  <!-- =====================================================================
+       Encabezado con Tabito
+       ===================================================================== -->
+  <section class="emp-banner" aria-labelledby="qrTitulo">
+    <img class="emp-banner-tabito tabito-completo" src="{% static 'img/tabito/tabito_comprobantes.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, con un comprobante en la mano">
+    <div class="emp-banner-globo">
+      <i class="bi bi-qr-code-scan emp-banner-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="qrTitulo">Escanear QR del comprobante</h1>
+        <p>Apunte la cámara al código QR del comprobante. Se abrirán los datos del turno para verificarlos;
+          el ingreso se registra solo cuando usted presiona «Registrar ingreso».</p>
+      </div>
+    </div>
+    <div class="emp-banner-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/galpon_fardos.webp' %}');"></div>
+  </section>
+
+  <div class="emp-barra">
+    <span class="emp-eyebrow"><i class="bi bi-person-badge" aria-hidden="true"></i> Operador · Garita</span>
   </div>
 
-  <div id="escaner-qr" class="card-soltat p-3 p-sm-4 shadow-sm mb-4"
+  <!-- Pasos para el operador -->
+  <ol class="op-pasos" aria-label="Cómo registrar un ingreso">
+    <li><span class="op-paso-num">1</span> Active la cámara</li>
+    <li><span class="op-paso-num">2</span> Apunte al QR del comprobante</li>
+    <li><span class="op-paso-num">3</span> Verifique los datos y registre el ingreso</li>
+  </ol>
+
+  <!-- =====================================================================
+       Lector QR (los id y data-* los usa escaner_qr.js: no se cambian)
+       ===================================================================== -->
+  <section id="escaner-qr" class="emp-tarjeta op-lector-tarjeta mb-4" aria-labelledby="qrLector"
        data-url-verificacion="{% url 'turnos:verificar_ingreso' token='TOKEN' %}"
        data-url-buscar="{% url 'turnos:escanear_qr' %}"
        data-lib-cdn="{{ libreria_qr.cdn }}"
        data-lib-integridad="{{ libreria_qr.integridad }}"
        data-lib-local="{{ libreria_qr.local }}">
-    <div id="lector-qr" class="lector-qr"></div>
+    <h2 id="qrLector" class="emp-titulo"><i class="bi bi-camera-video" aria-hidden="true"></i> Lector de QR</h2>
+
+    <div class="op-lector-marco">
+      <div id="lector-qr" class="lector-qr"></div>
+    </div>
     <div id="estado-camara" class="small text-muted mt-2" role="status" aria-live="polite"></div>
 
-    <div id="selector-camara-caja" class="mt-3 d-none">
-      <label for="selector-camara" class="form-label small fw-bold mb-1">Cámara</label>
+    <div id="selector-camara-caja" class="emp-campo op-selector-camara mt-3 d-none">
+      <label for="selector-camara"><i class="bi bi-camera" aria-hidden="true"></i> Cámara</label>
       <select id="selector-camara" class="form-select"></select>
     </div>
 
-    <div class="d-flex flex-wrap gap-2 mt-3">
-      <button type="button" id="btn-iniciar" class="btn btn-primary-soltat">
-        <i class="bi bi-camera-video me-1"></i> Activar cámara
+    <div class="op-lector-acciones">
+      <button type="button" id="btn-iniciar" class="op-btn op-btn-grande">
+        <i class="bi bi-camera-video" aria-hidden="true"></i> Activar cámara
       </button>
-      <button type="button" id="btn-detener" class="btn btn-outline-soltat d-none">
-        <i class="bi bi-stop-circle me-1"></i> Detener
+      <button type="button" id="btn-detener" class="emp-btn-secundario op-btn-grande d-none">
+        <i class="bi bi-stop-circle" aria-hidden="true"></i> Detener
       </button>
     </div>
-  </div>
+  </section>
 
-  <div class="card-soltat p-3 p-sm-4 shadow-sm">
-    <h2 class="h6 fw-bold mb-1"><i class="bi bi-keyboard me-1"></i> ¿No funciona la cámara?</h2>
-    <p class="small text-muted mb-3">Escriba el código único del turno que figura en el comprobante.</p>
-    <form method="get" class="d-flex flex-column flex-sm-row gap-2">
-      <input type="text" name="codigo" value="{{ codigo }}" class="form-control form-control-lg text-uppercase font-monospace"
+  <!-- =====================================================================
+       Búsqueda manual (mismo formulario GET con ?codigo=)
+       ===================================================================== -->
+  <section class="emp-tarjeta op-manual" aria-labelledby="qrManual">
+    <h2 id="qrManual" class="emp-titulo"><i class="bi bi-keyboard" aria-hidden="true"></i> ¿No funciona la cámara?</h2>
+    <p class="emp-ayuda">Escriba el código único del turno que figura en el comprobante.</p>
+    <form method="get" class="op-manual-form">
+      <label for="codigoTurno" class="visually-hidden">Código único del turno</label>
+      <input type="text" id="codigoTurno" name="codigo" value="{{ codigo }}" class="form-control form-control-lg text-uppercase font-monospace"
              placeholder="Ej. SLT-20261129-AB12" autocomplete="off" required>
-      <button class="btn btn-outline-soltat btn-lg"><i class="bi bi-search me-1"></i> Buscar</button>
+      <button class="op-btn op-btn-grande"><i class="bi bi-search" aria-hidden="true"></i> Buscar</button>
     </form>
-  </div>
+  </section>
 </div>
 {% endblock %}
 

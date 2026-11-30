@@ -1,0 +1,21 @@
+{% comment %}
+  Campo del formulario Asignar Turno con el diseño de SOLTAT.
+  Requiere: field. Opcionales: icono (clase bi-*), unidad (texto a la derecha), opcional (True).
+  El widget se renderiza tal cual ({{ field }}): mismos nombres, atributos y validaciones.
+{% endcomment %}
+<div class="emp-campo rec-campo{% if field.errors %} emp-con-error{% endif %}">
+  <label for="{{ field.id_for_label }}">
+    {% if icono %}<i class="bi {{ icono }}" aria-hidden="true"></i>{% endif %}
+    {{ field.label }}{% if opcional %} <span class="emp-opcional">(opcional)</span>{% endif %}
+  </label>
+  {% if unidad %}
+    <div class="rec-con-unidad">
+      {{ field }}
+      <span class="rec-unidad" aria-hidden="true">{{ unidad }}</span>
+    </div>
+  {% else %}
+    {{ field }}
+  {% endif %}
+  {% if field.help_text %}<p class="rec-ayuda-campo">{{ field.help_text }}</p>{% endif %}
+  {% for e in field.errors %}<p class="emp-error"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> {{ e }}</p>{% endfor %}
+</div>

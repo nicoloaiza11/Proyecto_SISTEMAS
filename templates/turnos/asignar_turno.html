@@ -1,32 +1,93 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Asignar Turno{% endblock %}
 
-{% block content %}
-<div class="container pb-5" style="max-width: 760px;">
-  <span class="section-eyebrow"><i class="bi bi-calendar2-plus me-1"></i> Recorredor · {{ empresa.nombre }}</span>
-  <h1 class="h2 mb-1">Asignar Turno</h1>
-  <p class="text-muted small mb-4">
-    El turno queda confirmado al instante y se emite el comprobante. El sistema asigna el primer horario continuo con rampa libre
-    desde las 06:00 hs, aunque el productor tenga restricciones por incumplimientos.
-  </p>
+{% block extra_head %}
+<!-- Estilos del portal de Empresa (limitados a .emp-panel) + propios del Recorredor (.rec-panel) -->
+<link rel="stylesheet" href="{% static 'css/empresa.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/recorredor.css' %}?v=2">
+{% endblock %}
 
-  <div class="card-soltat p-4 shadow-sm">
-    {% include 'turnos/_form_errors.html' %}
-    <form method="post" novalidate>
-      {% csrf_token %}
-      <div class="row">
-        <div class="col-md-7">{% include 'turnos/_field.html' with field=form.productor %}</div>
-        <div class="col-md-5">{% include 'turnos/_field.html' with field=form.fecha_entrega %}</div>
-        <div class="col-md-6">{% include 'turnos/_field.html' with field=form.kilos_estimados %}</div>
-        <div class="col-md-6">{% include 'turnos/_field.html' with field=form.corte_tabaco %}</div>
-        <div class="col-md-6">{% include 'turnos/_field.html' with field=form.patente_vehiculo %}</div>
+{% block content %}
+<div class="container emp-panel rec-panel rec-asignar pb-5">
+
+  <!-- =====================================================================
+       Encabezado con Tabito
+       ===================================================================== -->
+  <section class="emp-banner" aria-labelledby="asigTitulo">
+    <img class="emp-banner-tabito tabito-completo" src="{% static 'img/login/tabito_turno.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, con un calendario y una tablet para asignar turnos">
+    <div class="emp-banner-globo">
+      <i class="bi bi-calendar2-plus emp-banner-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="asigTitulo">Asignar Turno</h1>
+        <p>Cargue un turno en nombre de un productor con cupo en {{ empresa.nombre }}.</p>
       </div>
-      <div class="d-flex gap-2">
-        <a href="{% url 'turnos:panel_recorredor' %}" class="btn btn-outline-soltat">Volver</a>
-        <button type="submit" class="btn btn-primary-soltat"><i class="bi bi-check2-circle me-1"></i> Asignar y confirmar</button>
+    </div>
+    <div class="emp-banner-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+  </section>
+
+  <div class="emp-barra">
+    <span class="emp-eyebrow"><i class="bi bi-person-badge" aria-hidden="true"></i> Recorredor · {{ empresa.nombre }}</span>
+  </div>
+
+  <!-- =====================================================================
+       Formulario (mismos campos, nombres y destino que antes)
+       ===================================================================== -->
+  <section class="emp-tarjeta rec-formulario" aria-labelledby="asigDatos">
+    <h2 id="asigDatos" class="emp-titulo"><i class="bi bi-clipboard-plus" aria-hidden="true"></i> Datos del turno</h2>
+
+    <div class="rec-aviso rec-aviso-info">
+      <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+      <p>
+        El turno queda confirmado al instante y se emite el comprobante. El sistema asigna el primer horario continuo con rampa libre
+        desde las 06:00 hs, aunque el productor tenga restricciones por incumplimientos.
+      </p>
+    </div>
+
+    {% include 'turnos/_form_errors.html' %}
+    <form method="post" novalidate id="asignarForm">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-7">{% include 'turnos/_campo_recorredor.html' with field=form.productor icono='bi-person' %}</div>
+        <div class="col-md-5">{% include 'turnos/_campo_recorredor.html' with field=form.fecha_entrega icono='bi-calendar-event' %}</div>
+        <div class="col-md-6">{% include 'turnos/_campo_recorredor.html' with field=form.kilos_estimados icono='bi-box-seam' unidad='kg' %}</div>
+        <div class="col-md-6">{% include 'turnos/_campo_recorredor.html' with field=form.corte_tabaco icono='bi-flower1' %}</div>
+        <div class="col-md-6">{% include 'turnos/_campo_recorredor.html' with field=form.patente_vehiculo icono='bi-truck' opcional=True %}</div>
+      </div>
+
+      <div class="rec-form-acciones">
+        <a href="{% url 'turnos:panel_recorredor' %}" class="emp-btn-secundario"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver</a>
+        <button type="submit" class="rec-btn-principal" id="btnAsignar">
+          <span class="rec-btn-texto"><i class="bi bi-check2-circle" aria-hidden="true"></i> Asignar y confirmar</span>
+          <span class="rec-btn-cargando" aria-hidden="true"><span class="spinner-border spinner-border-sm"></span> Asignando…</span>
+        </button>
       </div>
     </form>
-  </div>
+  </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Estado «Asignando…» del botón: solo visual, evita un doble clic accidental.
+  // El formulario se envía igual que antes (mismo método, campos y destino).
+  (function () {
+    const form = document.getElementById('asignarForm');
+    const boton = document.getElementById('btnAsignar');
+    if (!form || !boton) return;
+    form.addEventListener('submit', function () {
+      boton.classList.add('enviando');
+      boton.setAttribute('aria-busy', 'true');
+      setTimeout(function () { boton.disabled = true; }, 0);
+    });
+    window.addEventListener('pageshow', function () {
+      boton.classList.remove('enviando');
+      boton.removeAttribute('aria-busy');
+      boton.disabled = false;
+    });
+  })();
+</script>
 {% endblock %}

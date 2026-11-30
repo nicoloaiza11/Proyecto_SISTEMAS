@@ -1,107 +1,179 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}Garita y Báscula{% endblock %}
 
-{% block content %}
-<div class="container-fluid px-lg-4 pb-5">
+{% block extra_head %}
+<!-- Estilos del portal de Empresa (limitados a .emp-panel) + propios del Operador (.op-panel) -->
+<link rel="stylesheet" href="{% static 'css/empresa.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/operador.css' %}?v=6">
+{% endblock %}
 
-  <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-end mb-4 gap-3">
-    <div>
-      <span class="section-eyebrow"><i class="bi bi-truck me-1"></i> Operador · Centro de acopio de Perico</span>
-      <h1 class="h2 mb-1">Garita y Báscula</h1>
-      <p class="text-muted small mb-0">Turnos confirmados de todas las empresas para el {{ fecha|date:"d/m/Y" }}.</p>
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 emp-panel op-panel pb-5">
+
+  <!-- =====================================================================
+       Encabezado con Tabito
+       ===================================================================== -->
+  <section class="emp-banner" aria-labelledby="opTitulo">
+    <img class="emp-banner-tabito tabito-completo" src="{% static 'img/tabito/tabito_ocupacion.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, controlando las rampas de descarga">
+    <div class="emp-banner-globo">
+      <i class="bi bi-truck emp-banner-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="opTitulo">Garita y Báscula</h1>
+        <p>Turnos confirmados de todas las empresas para el <strong>{{ fecha|date:"d/m/Y" }}</strong>. Registre el ingreso en garita y la descarga en báscula.</p>
+      </div>
     </div>
-    <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
-      <a href="?fecha={{ fecha_anterior }}&empresa={{ empresa_filtro }}" class="btn btn-sm btn-outline-soltat"><i class="bi bi-chevron-left"></i></a>
-      <input type="date" name="fecha" value="{{ fecha_iso }}" class="form-control form-control-sm" style="width: auto;" onchange="this.form.submit()">
-      <a href="?fecha={{ fecha_siguiente }}&empresa={{ empresa_filtro }}" class="btn btn-sm btn-outline-soltat"><i class="bi bi-chevron-right"></i></a>
-      {% if not es_hoy %}<a href="?fecha={{ hoy_iso }}" class="btn btn-sm btn-outline-soltat">Hoy</a>{% endif %}
-      <select name="empresa" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+    <div class="emp-banner-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/galpon_fardos.webp' %}');"></div>
+  </section>
+
+  <!-- Fecha y empresa (mismos parámetros que antes: ?fecha=...&empresa=...) -->
+  <div class="emp-barra">
+    <span class="emp-eyebrow"><i class="bi bi-person-badge" aria-hidden="true"></i> Operador · Centro de acopio de Perico</span>
+    <form method="get" class="op-filtros" aria-label="Elegir fecha y empresa">
+      <div class="op-fecha">
+        <a href="?fecha={{ fecha_anterior }}&empresa={{ empresa_filtro }}" class="emp-btn-icono" title="Día anterior" aria-label="Día anterior"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <label for="opFecha" class="visually-hidden">Fecha</label>
+        <input type="date" id="opFecha" name="fecha" value="{{ fecha_iso }}" class="form-control" onchange="this.form.submit()">
+        <a href="?fecha={{ fecha_siguiente }}&empresa={{ empresa_filtro }}" class="emp-btn-icono" title="Día siguiente" aria-label="Día siguiente"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        {% if not es_hoy %}<a href="?fecha={{ hoy_iso }}" class="emp-btn-secundario op-hoy"><i class="bi bi-calendar-day" aria-hidden="true"></i> Hoy</a>{% endif %}
+      </div>
+      <label for="opEmpresa" class="visually-hidden">Empresa</label>
+      <select id="opEmpresa" name="empresa" class="form-select op-empresa" onchange="this.form.submit()">
         <option value="">Todas las empresas</option>
         {% for e in empresas %}<option value="{{ e.pk }}" {% if empresa_filtro == e.pk|stringformat:"d" %}selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
       </select>
     </form>
   </div>
 
-  <div class="row g-3 mb-4">
-    <div class="col-4"><div class="card-soltat p-3 shadow-sm"><span class="text-muted small d-block">Por ingresar</span><span class="h3 fw-bold tabular-nums">{{ por_ingresar }}</span></div></div>
-    <div class="col-4"><div class="card-soltat p-3 shadow-sm"><span class="text-muted small d-block">En playa</span><span class="h3 fw-bold tabular-nums" style="color: #9A6B10;">{{ en_playa }}</span></div></div>
-    <div class="col-4"><div class="card-soltat p-3 shadow-sm"><span class="text-muted small d-block">Descargados</span><span class="h3 fw-bold tabular-nums" style="color: var(--color-secondary);">{{ descargados }}</span></div></div>
-  </div>
-
-  <div class="card-soltat p-4 shadow-sm mb-4">
-    <h2 class="h6 fw-bold mb-3"><i class="bi bi-signpost-split me-1"></i> Rampas de descarga del {{ fecha|date:"d/m/Y" }}</h2>
-    {% include 'turnos/_linea_tiempo_rampas.html' with rampas=rampas modo='centro' %}
-  </div>
-
-  <div class="card-soltat p-0 overflow-hidden shadow-sm">
-    <div class="table-responsive">
-      <table class="table table-soltat align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Horario</th><th>Rampa</th><th>Código</th><th>Empresa</th><th>Productor</th><th>Patente</th><th>Corte</th>
-            <th class="text-end">Kilos acordados</th><th class="text-center">Estado</th><th style="min-width: 320px;">Acción</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for t in turnos %}
-          <tr>
-            <td class="tabular-nums fw-bold text-nowrap">{{ t.horario_display }}<span class="d-block text-muted fw-normal small">{{ t.duracion_display }}</span></td>
-            <td>{% if t.rampa %}<span class="badge-rampa">{{ t.rampa.numero }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
-            <td><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-            <td>{{ t.empresa.nombre }}</td>
-            <td>{{ t.productor.get_nombre_completo }}</td>
-            <td class="font-monospace">{{ t.patente_vehiculo|default:"—" }}</td>
-            <td>{{ t.get_corte_tabaco_display }}</td>
-            <td class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }} kg</td>
-            <td class="text-center">
-              <span class="badge-soltat {{ t.badge_class }}">{{ t.get_estado_display }}</span>
-              {% if t.hora_arribo_playa %}<span class="d-block text-muted" style="font-size: 0.72rem;">Ingresó {{ t.hora_arribo_playa|date:"H:i" }}</span>{% endif %}
-            </td>
-            <td>
-              {% if t.estado == 'CONFIRMADO' %}
-                <form method="post" action="{% url 'turnos:registrar_ingreso' t.id %}" class="m-0">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                  {% if not t.patente_vehiculo %}
-                    <div class="input-group input-group-sm">
-                      <input type="text" name="patente_vehiculo" class="form-control text-uppercase" placeholder="Patente (ej. AE123CD)" maxlength="20" required {% if not es_hoy %}disabled{% endif %}>
-                      <button class="btn btn-primary-soltat" {% if not es_hoy %}disabled title="Solo se registran ingresos del día"{% endif %}>
-                        <i class="bi bi-box-arrow-in-right me-1"></i>Registrar ingreso
-                      </button>
-                    </div>
-                  {% else %}
-                    <button class="btn btn-sm btn-primary-soltat" {% if not es_hoy %}disabled title="Solo se registran ingresos del día"{% endif %}>
-                      <i class="bi bi-box-arrow-in-right me-1"></i>Registrar ingreso en garita
-                    </button>
-                  {% endif %}
-                </form>
-              {% elif t.estado == 'EN_PLAYA' %}
-                <form method="post" action="{% url 'turnos:registrar_pesaje' t.id %}" class="m-0">
-                  {% csrf_token %}
-                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                  <div class="input-group input-group-sm">
-                    <input type="number" name="peso_real" class="form-control" placeholder="Peso real (kg)" min="1" required>
-                    <select name="corte_tabaco" class="form-select" required>
-                      {% for valor, etiqueta in cortes %}<option value="{{ valor }}" {% if valor == t.corte_tabaco %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
-                    </select>
-                    <input type="number" step="0.01" min="0.01" name="precio" class="form-control" placeholder="Precio acordado ($/kg)" required>
-                    <button class="btn btn-primary-soltat"><i class="bi bi-check2"></i> Descargar</button>
-                  </div>
-                </form>
-              {% else %}
-                <span class="small text-muted">{{ t.kilos_reales|intcomma }} kg · {{ t.hora_descarga|date:"H:i" }} hs</span>
-              {% endif %}
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="9" class="text-center text-muted py-4">No hay turnos confirmados para esta fecha.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <!-- Indicadores del día -->
+  <section class="op-indicadores" aria-label="Resumen del día">
+    <div class="op-dato op-dato-ingresar">
+      <i class="bi bi-box-arrow-in-right op-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Por ingresar</span><strong>{{ por_ingresar }}</strong></div>
     </div>
+    <div class="op-dato op-dato-playa">
+      <i class="bi bi-truck op-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">En playa</span><strong>{{ en_playa }}</strong></div>
+    </div>
+    <div class="op-dato op-dato-descargados">
+      <i class="bi bi-check2-all op-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Descargados</span><strong>{{ descargados }}</strong></div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Cronograma de rampas
+       ===================================================================== -->
+  <section class="emp-tarjeta mb-4" aria-labelledby="opRampas">
+    <div class="emp-tarjeta-cabecera mb-2">
+      <div>
+        <h2 id="opRampas" class="emp-titulo"><i class="bi bi-signpost-split" aria-hidden="true"></i> Rampas de descarga del {{ fecha|date:"d/m/Y" }}</h2>
+        <p class="emp-ayuda mb-0">Cada bloque es un turno, del largo real de su descarga. Tóquelo para ver el comprobante.</p>
+      </div>
+      <ul class="op-leyenda" aria-label="Referencias de colores">
+        <li><span class="op-leyenda-color op-color-confirmado"></span> Por ingresar</li>
+        <li><span class="op-leyenda-color op-color-en_playa"></span> En playa</li>
+        <li><span class="op-leyenda-color op-color-descargado"></span> Descargado</li>
+      </ul>
+    </div>
+    <p class="op-deslizar"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Deslice hacia los costados para ver todo el día.</p>
+    <div class="op-rampas-linea" tabindex="0" aria-label="Cronograma de rampas; deslice para ver todo el día">
+      {% include 'turnos/_linea_tiempo_rampas.html' with rampas=rampas modo='centro' %}
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Turnos del día
+       ===================================================================== -->
+  <section class="emp-tabla-caja op-tabla-caja" aria-labelledby="opTurnos">
+    <h2 id="opTurnos" class="emp-titulo"><i class="bi bi-list-check" aria-hidden="true"></i> Turnos del día</h2>
+    <table class="emp-tabla op-tabla">
+      <caption class="visually-hidden">Turnos confirmados del {{ fecha|date:"d/m/Y" }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Horario</th>
+          <th scope="col">Rampa</th>
+          <th scope="col">Código</th>
+          <th scope="col">Empresa</th>
+          <th scope="col">Productor</th>
+          <th scope="col">Patente</th>
+          <th scope="col">Corte</th>
+          <th scope="col" class="text-end">Kilos acordados</th>
+          <th scope="col" class="text-center">Estado</th>
+          <th scope="col">Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in turnos %}
+        <tr class="emp-fila emp-fila-{{ t.estado|lower }}">
+          <td class="op-horario" data-label="Horario">
+            <span><strong class="d-block">{{ t.horario_display }}</strong><span class="d-block emp-sub">{{ t.duracion_display }}</span></span>
+          </td>
+          <td class="op-rampa" data-label="Rampa">{% if t.rampa %}<span class="emp-rampa-num">{{ t.rampa.numero }}</span>{% else %}<span class="emp-sub">—</span>{% endif %}</td>
+          <td class="emp-codigo" data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}">{{ t.codigo }}</a></td>
+          <td data-label="Empresa">{{ t.empresa.nombre }}</td>
+          <td class="op-productor" data-label="Productor"><strong>{{ t.productor.get_nombre_completo }}</strong></td>
+          <td data-label="Patente">{% if t.patente_vehiculo %}<span class="op-patente">{{ t.patente_vehiculo }}</span>{% else %}<span class="emp-sub">—</span>{% endif %}</td>
+          <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+          <td class="emp-num" data-label="Kilos acordados">{{ t.kilos_estimados|intcomma }} kg</td>
+          <td class="emp-estado text-center" data-label="Estado">
+            <span class="op-estado-caja">
+              <span class="badge-soltat {{ t.badge_class }}">{{ t.get_estado_display }}</span>
+              {% if t.hora_arribo_playa %}<span class="op-ingreso"><i class="bi bi-clock" aria-hidden="true"></i> Ingresó {{ t.hora_arribo_playa|date:"H:i" }}</span>{% endif %}
+            </span>
+          </td>
+          <td class="emp-accion op-accion" data-label="Acción">
+            {% if t.estado == 'CONFIRMADO' %}
+              <form method="post" action="{% url 'turnos:registrar_ingreso' t.id %}" class="op-form op-form-ingreso">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                {% if not t.patente_vehiculo %}
+                  <label for="patente{{ t.id }}" class="visually-hidden">Patente del vehículo</label>
+                  <input type="text" id="patente{{ t.id }}" name="patente_vehiculo" class="form-control text-uppercase" placeholder="Patente (ej. AE123CD)" maxlength="20" required {% if not es_hoy %}disabled{% endif %}>
+                  <button class="op-btn op-btn-ingreso" {% if not es_hoy %}disabled title="Solo se registran ingresos del día"{% endif %}>
+                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Registrar ingreso
+                  </button>
+                {% else %}
+                  <button class="op-btn op-btn-ingreso" {% if not es_hoy %}disabled title="Solo se registran ingresos del día"{% endif %}>
+                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Registrar ingreso en garita
+                  </button>
+                {% endif %}
+                {% if not es_hoy %}<span class="op-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Solo se registran ingresos del día</span>{% endif %}
+              </form>
+            {% elif t.estado == 'EN_PLAYA' %}
+              <form method="post" action="{% url 'turnos:registrar_pesaje' t.id %}" class="op-form op-form-descarga">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <label class="op-mini-campo">
+                  <span>Peso real (kg)</span>
+                  <input type="number" name="peso_real" class="form-control" placeholder="Peso real (kg)" min="1" required>
+                </label>
+                <label class="op-mini-campo">
+                  <span>Corte</span>
+                  <select name="corte_tabaco" class="form-select" required>
+                    {% for valor, etiqueta in cortes %}<option value="{{ valor }}" {% if valor == t.corte_tabaco %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+                  </select>
+                </label>
+                <label class="op-mini-campo">
+                  <span>Precio ($/kg)</span>
+                  <input type="number" step="0.01" min="0.01" name="precio" class="form-control" placeholder="Precio acordado ($/kg)" required>
+                </label>
+                <button class="op-btn op-btn-descarga"><i class="bi bi-check2" aria-hidden="true"></i> Descargar</button>
+              </form>
+            {% else %}
+              <span class="op-resultado"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ t.kilos_reales|intcomma }} kg · {{ t.hora_descarga|date:"H:i" }} hs</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr class="emp-vacia"><td colspan="10"><i class="bi bi-calendar-x" aria-hidden="true"></i> No hay turnos confirmados para esta fecha.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
     {% include 'turnos/_paginacion.html' with page_obj=page_obj querystring=querystring %}
-  </div>
+  </section>
 </div>
 {% endblock %}

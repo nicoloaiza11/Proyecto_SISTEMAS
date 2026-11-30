@@ -23,10 +23,10 @@ largo real de su descarga. Parámetros:
       {% for b in fila.bloques %}
         {% with t=b.turno %}
         <a href="{% url 'turnos:comprobante' t.codigo %}"
-           class="lt-bloque {% if modo == 'empresa' %}lt-{{ b.estado }}{% else %}lt-propia{% endif %}"
+           class="lt-bloque {% if modo == 'empresa' %}lt-{{ b.estado }}{% else %}lt-propia lt-turno-{{ t.estado|lower }}{% endif %}"
            style="left: {{ b.izq|stringformat:'f' }}%; width: {{ b.ancho|stringformat:'f' }}%;"
            title="{{ t.codigo }} · {{ t.empresa.nombre }} · {{ t.horario_display }} hs ({{ t.duracion_display }}) · {{ t.kilos_estimados }} kg">
-          {% if modo == 'empresa' and b.estado == 'otra' %}{{ t.empresa.nombre|truncatechars:16 }}{% else %}{{ t.horario_display }}{% if modo != 'empresa' %} · {{ t.empresa.nombre|truncatechars:14 }}{% endif %}{% endif %}
+          {% if modo == 'empresa' %}{% if b.estado == 'otra' %}{{ t.empresa.nombre|truncatechars:16 }}{% else %}{{ t.horario_display }}{% endif %}{% else %}<span class="lt-b-hora"><span class="lt-b-inicio">{{ t.horario_display|slice:":5" }}</span><span class="lt-b-fin">{{ t.horario_display|slice:"5:" }}</span></span><span class="lt-b-sep"> · </span><span class="lt-b-emp">{{ t.empresa.nombre }}</span>{% endif %}
         </a>
         {% endwith %}
       {% endfor %}

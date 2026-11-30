@@ -1309,3 +1309,73 @@
   .prod-resumen.prod-resumen-3 { grid-template-columns: 1fr; }
   .prod-resumen.prod-resumen-3 > .prod-dato:not(.prod-dato-dorado) { flex-direction: row; align-items: center; gap: 1rem; }
 }
+
+/* =============================================================================
+   Cancelar turno (limitado a .prod-cancelar). Reutiliza .prod-bloque, las
+   etiquetas de estado, .prod-btn y los campos/avisos de Solicitar Turno.
+   ============================================================================= */
+.prod-cancelar { max-width: 760px; }
+.prod-cancelar .canc-cabecera { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.prod-cancelar .canc-cabecera-icono {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: #FBE4E1;
+  border: 1.5px solid #EDB5AD;
+  color: #A3301F;
+  font-size: 1.8rem;
+}
+.prod-cancelar .canc-cabecera .section-eyebrow { display: block; margin-bottom: 0.15rem; }
+.prod-cancelar .canc-cabecera h1 { margin: 0 0 0.2rem; font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.2; }
+.prod-cancelar .canc-codigo { font-family: 'Roboto Mono', monospace; white-space: nowrap; }
+.prod-cancelar .canc-cabecera p { margin: 0; color: var(--pr-texto-suave); }
+.prod-cancelar .canc-tarjeta { padding: 1.5rem; border-top: 5px solid #C9574A; }
+.prod-cancelar .canc-tarjeta-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 1rem; }
+.prod-cancelar .canc-tarjeta-cabecera h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 1.25rem; }
+.prod-cancelar .canc-tarjeta-cabecera h2 i { color: var(--pr-verde); }
+.prod-cancelar .canc-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 0 0 1.25rem; }
+.prod-cancelar .canc-datos > div { min-width: 0; padding: 0.75rem 0.95rem; background: #FFFFFF; border: 1px solid #EFE8D7; border-radius: 14px; }
+.prod-cancelar .canc-datos dt { font-size: 0.88rem; font-weight: 700; color: var(--pr-texto-suave); }
+.prod-cancelar .canc-datos dt i { color: var(--pr-tabaco); margin-right: 0.2rem; }
+.prod-cancelar .canc-datos dd { margin: 0.2rem 0 0; font-size: 1.05rem; font-weight: 600; color: var(--pr-texto); overflow-wrap: anywhere; }
+.prod-cancelar .canc-datos .badge-rampa { margin-left: 0.25rem; vertical-align: middle; }
+.prod-cancelar .canc-a-confirmar { font-style: italic; color: var(--pr-texto-suave); }
+.prod-cancelar .canc-campo textarea.form-control { min-height: 100px; }
+.prod-cancelar .canc-ayuda { margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--pr-texto-suave); }
+.prod-cancelar .canc-acciones { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; padding-top: 1.1rem; border-top: 1px solid var(--pr-borde); }
+.prod-cancelar .canc-btn-volver { color: var(--pr-verde-oscuro); border-color: var(--pr-borde); background: #FFFFFF; min-height: 50px; padding-left: 1.2rem; padding-right: 1.2rem; }
+.prod-cancelar .canc-btn-volver:hover { background: #F3F8EF; border-color: var(--pr-verde); color: var(--pr-verde); }
+.prod-cancelar .canc-btn-cancelar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 50px;
+  padding: 0.5rem 1.4rem;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #C0392B 0%, #962B1F 100%);
+  border-bottom: 4px solid #6E1F16;
+  color: #FFFFFF;
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 1.02rem;
+  box-shadow: 0 8px 18px rgba(150, 43, 31, 0.22);
+  transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+.prod-cancelar .canc-btn-cancelar i { font-size: 1.2rem; }
+.prod-cancelar .canc-btn-cancelar:hover { filter: brightness(1.08); box-shadow: 0 10px 20px rgba(150, 43, 31, 0.3); }
+.prod-cancelar .canc-btn-cancelar:focus-visible { outline: 3px solid #F3D88A; outline-offset: 2px; }
+@media (max-width: 575.98px) {
+  .prod-cancelar .canc-cabecera-icono { width: 48px; height: 48px; font-size: 1.4rem; border-radius: 14px; }
+  .prod-cancelar .canc-tarjeta { padding: 1rem; }
+  .prod-cancelar .canc-datos { grid-template-columns: 1fr; gap: 0.5rem; }
+  .prod-cancelar .canc-acciones { flex-direction: column-reverse; }
+  .prod-cancelar .canc-acciones > * { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prod-cancelar .canc-btn-cancelar { transition: none; }
+}

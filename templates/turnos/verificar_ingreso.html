@@ -1,68 +1,83 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}Verificar ingreso{% endblock %}
 
+{% block extra_head %}
+<!-- Estilos del portal de Empresa (limitados a .emp-panel) + propios del Operador (.op-panel) -->
+<link rel="stylesheet" href="{% static 'css/empresa.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/operador.css' %}?v=6">
+{% endblock %}
+
 {% block content %}
-<div class="container pb-5" style="max-width: 720px;">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <span class="section-eyebrow mb-0"><i class="bi bi-qr-code-scan me-1"></i> Operador · Ingreso a playa</span>
-    <a href="{% url 'turnos:escanear_qr' %}" class="btn btn-sm btn-outline-soltat"><i class="bi bi-arrow-left me-1"></i> Escanear otro</a>
+<div class="container emp-panel op-panel op-qr pb-5">
+  <div class="emp-barra op-verif-barra">
+    <span class="emp-eyebrow"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Operador · Ingreso a playa</span>
+    <a href="{% url 'turnos:escanear_qr' %}" class="emp-btn-secundario"><i class="bi bi-arrow-left" aria-hidden="true"></i> Escanear otro</a>
   </div>
 
   {% if qr_invalido %}
-    <div class="card-soltat p-4 shadow-sm text-center">
-      <i class="bi bi-x-octagon fs-1 text-danger"></i>
-      <h1 class="h4 mt-2">Código QR no válido</h1>
-      <p class="text-muted mb-0">El código no corresponde a ningún turno de SOLTAT. Verifique el comprobante o busque el turno por su código.</p>
-    </div>
+    <section class="emp-tarjeta op-resultado-qr op-resultado-error" aria-labelledby="verifTitulo">
+      <i class="bi bi-x-octagon-fill op-resultado-icono" aria-hidden="true"></i>
+      <h1 id="verifTitulo">Código QR no válido</h1>
+      <p>El código no corresponde a ningún turno de SOLTAT. Verifique el comprobante o busque el turno por su código.</p>
+      <a href="{% url 'turnos:escanear_qr' %}" class="op-btn op-btn-grande"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Volver al lector</a>
+    </section>
   {% else %}
-    <div class="card-soltat p-3 p-sm-4 shadow-sm">
-      <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+    <!-- Datos del turno a verificar -->
+    <section class="emp-tarjeta op-verif op-verif-{{ turno.estado|lower }}" aria-labelledby="verifTitulo">
+      <div class="op-verif-cabecera">
         <div>
-          <span class="text-muted small d-block">Código único del turno</span>
-          <span class="h4 font-monospace fw-bold" style="color: var(--color-primary);">{{ turno.codigo }}</span>
+          <span class="emp-dato-titulo">Código único del turno</span>
+          <h1 id="verifTitulo" class="op-verif-codigo">{{ turno.codigo }}</h1>
         </div>
         <span class="badge-soltat {{ turno.badge_class }}">{{ turno.get_estado_display }}</span>
       </div>
 
-      <dl class="row mb-0 verificacion-datos">
-        <dt class="col-5 col-sm-4">Productor</dt><dd class="col-7 col-sm-8">{{ turno.productor.get_nombre_completo }}</dd>
-        <dt class="col-5 col-sm-4">Empresa</dt><dd class="col-7 col-sm-8">{{ turno.empresa.nombre }}</dd>
-        <dt class="col-5 col-sm-4">Patente</dt><dd class="col-7 col-sm-8 font-monospace">{{ turno.patente_vehiculo|default:"Sin informar" }}</dd>
-        <dt class="col-5 col-sm-4">Fecha</dt><dd class="col-7 col-sm-8">{{ turno.fecha_entrega|date:"d/m/Y"|default:"A confirmar" }}</dd>
-        <dt class="col-5 col-sm-4">Horario</dt>
-        <dd class="col-7 col-sm-8">{% if turno.horario_display %}{{ turno.horario_display }} hs ({{ turno.duracion_display }}){% else %}A confirmar{% endif %}</dd>
-        <dt class="col-5 col-sm-4">Rampa</dt><dd class="col-7 col-sm-8">{{ turno.rampa|default:"—" }}</dd>
-        <dt class="col-5 col-sm-4">Kilos declarados</dt><dd class="col-7 col-sm-8">{{ turno.kilos_estimados|intcomma }} kg · {{ turno.get_corte_tabaco_display }}</dd>
+      <dl class="op-verif-datos">
+        <div><dt><i class="bi bi-person" aria-hidden="true"></i> Productor</dt><dd>{{ turno.productor.get_nombre_completo }}</dd></div>
+        <div><dt><i class="bi bi-building" aria-hidden="true"></i> Empresa</dt><dd>{{ turno.empresa.nombre }}</dd></div>
+        <div><dt><i class="bi bi-truck" aria-hidden="true"></i> Patente</dt><dd><span class="op-patente">{{ turno.patente_vehiculo|default:"Sin informar" }}</span></dd></div>
+        <div><dt><i class="bi bi-calendar-event" aria-hidden="true"></i> Fecha</dt><dd>{{ turno.fecha_entrega|date:"d/m/Y"|default:"A confirmar" }}</dd></div>
+        <div><dt><i class="bi bi-clock" aria-hidden="true"></i> Horario</dt>
+          <dd>{% if turno.horario_display %}{{ turno.horario_display }} hs ({{ turno.duracion_display }}){% else %}A confirmar{% endif %}</dd></div>
+        <div><dt><i class="bi bi-signpost-split" aria-hidden="true"></i> Rampa</dt><dd>{{ turno.rampa|default:"—" }}</dd></div>
+        <div class="op-verif-ancho"><dt><i class="bi bi-box-seam" aria-hidden="true"></i> Kilos declarados</dt><dd>{{ turno.kilos_estimados|intcomma }} kg · {{ turno.get_corte_tabaco_display }}</dd></div>
       </dl>
-    </div>
+    </section>
 
-    <div class="card-soltat p-3 p-sm-4 shadow-sm mt-3">
+    <!-- Registro del ingreso (mismo formulario POST que antes) -->
+    <section class="emp-tarjeta op-verif-accion mt-3" aria-label="Registro del ingreso">
       {% if ingreso_registrado %}
-        <div class="alert alert-success mb-0">
-          <i class="bi bi-check-circle-fill me-1"></i>
-          <strong>Ingreso a playa ya registrado:</strong> {{ ingreso_registrado }}.
+        <div class="op-aviso op-aviso-ok" role="status">
+          <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+          <p><strong>Ingreso a playa ya registrado:</strong> {{ ingreso_registrado }}.</p>
         </div>
       {% elif puede_registrar %}
         <form method="post" class="m-0">
           {% csrf_token %}
           {% if falta_patente %}
-            <label for="patente" class="form-label fw-bold">Patente del vehículo</label>
-            <input id="patente" type="text" name="patente_vehiculo" class="form-control form-control-lg text-uppercase mb-3"
-                   placeholder="Ej. AE123CD" required autocomplete="off">
+            <div class="emp-campo">
+              <label for="patente"><i class="bi bi-truck" aria-hidden="true"></i> Patente del vehículo</label>
+              <input id="patente" type="text" name="patente_vehiculo" class="form-control form-control-lg text-uppercase"
+                     placeholder="Ej. AE123CD" required autocomplete="off">
+            </div>
           {% endif %}
-          <p class="small text-muted">Verifique los datos con el productor y el vehículo antes de confirmar. Se registra la hora actual.</p>
-          <button type="submit" class="btn btn-primary-soltat btn-lg w-100">
-            <i class="bi bi-box-arrow-in-right me-1"></i> Registrar ingreso
+          <div class="op-aviso op-aviso-info">
+            <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+            <p>Verifique los datos con el productor y el vehículo antes de confirmar. Se registra la hora actual.</p>
+          </div>
+          <button type="submit" class="emp-btn-principal">
+            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Registrar ingreso
           </button>
         </form>
       {% else %}
-        <div class="alert alert-warning mb-0">
-          <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ motivo }}
+        <div class="op-aviso op-aviso-alerta" role="alert">
+          <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+          <p>{{ motivo }}</p>
         </div>
       {% endif %}
-    </div>
+    </section>
   {% endif %}
 </div>
 {% endblock %}

@@ -1,119 +1,216 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize static %}
 
 {% block title %}Solicitudes y Turnos{% endblock %}
 
+{% block extra_head %}
+<!-- Estilos del portal de Empresa (limitados a .emp-panel) + propios del Recorredor (.rec-panel) -->
+<link rel="stylesheet" href="{% static 'css/empresa.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/recorredor.css' %}?v=2">
+{% endblock %}
+
 {% block content %}
-<div class="container-fluid px-lg-4 pb-5">
+<div class="container-fluid px-3 px-lg-4 emp-panel rec-panel pb-5">
 
-  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end mb-4 gap-3">
-    <div>
-      <span class="section-eyebrow"><i class="bi bi-inboxes me-1"></i> Recorredor · {{ empresa.nombre }}</span>
-      <h1 class="h2 mb-1">Solicitudes y Turnos</h1>
-      <p class="text-muted small mb-0">Confirme o rechace los turnos que piden los productores, y asigne turnos nuevos.</p>
+  <!-- =====================================================================
+       Encabezado con Tabito
+       ===================================================================== -->
+  <section class="emp-banner" aria-labelledby="recTitulo">
+    <img class="emp-banner-tabito tabito-completo" src="{% static 'img/login/tabito.webp' %}"
+      alt="Tabito, la mascota de SOLTAT, saludando con el pulgar arriba">
+    <div class="emp-banner-globo">
+      <i class="bi bi-inboxes emp-banner-icono" aria-hidden="true"></i>
+      <div>
+        <h1 id="recTitulo">Solicitudes y Turnos</h1>
+        <p>Confirme o rechace los turnos que piden los productores, y asigne turnos nuevos.</p>
+      </div>
     </div>
-    <a href="{% url 'turnos:asignar_turno' %}" class="btn btn-primary-soltat"><i class="bi bi-calendar2-plus me-1"></i> Asignar turno</a>
+    <div class="emp-banner-foto" aria-hidden="true"
+      style="background-image: url('{% static 'img/login/plantacion_tabaco.webp' %}');"></div>
+  </section>
+
+  <div class="emp-barra">
+    <span class="emp-eyebrow"><i class="bi bi-person-badge" aria-hidden="true"></i> Recorredor · {{ empresa.nombre }}</span>
+    <a href="{% url 'turnos:asignar_turno' %}" class="rec-btn-principal">
+      <i class="bi bi-calendar2-plus" aria-hidden="true"></i> Asignar turno
+    </a>
   </div>
 
-  <h2 class="h5 fw-bold mb-2">Pendientes de confirmación <span class="badge bg-warning-subtle text-warning-emphasis">{{ pendientes|length }}</span></h2>
-  <div class="card-soltat p-0 overflow-hidden shadow-sm mb-4">
-    <div class="table-responsive">
-      <table class="table table-soltat align-middle mb-0">
-        <thead>
-          <tr>
-            <th>Código</th><th>Productor</th><th>Cumplimiento</th><th>Duración estimada</th><th>Corte</th>
-            <th class="text-end">Kilos</th><th>Patente</th><th class="text-end">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for t in pendientes %}
-          <tr>
-            <td class="font-monospace fw-bold">{{ t.codigo }}</td>
-            <td>{{ t.productor.get_nombre_completo }}<span class="d-block text-muted small">{{ t.productor.cuit_dni }}</span></td>
-            <td><span class="badge bg-{{ t.cumplimiento.css }}-subtle text-{{ t.cumplimiento.css }} border border-{{ t.cumplimiento.css }}-subtle">{{ t.cumplimiento.nivel_display }}</span></td>
-            <td>
-              <span class="tabular-nums fw-bold">{{ t.duracion_estimada_display }}</span>
-              <span class="d-block text-muted small">Fecha y horario al confirmar</span>
-            </td>
-            <td>{{ t.get_corte_tabaco_display }}</td>
-            <td class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }} kg</td>
-            <td class="font-monospace">{{ t.patente_vehiculo }}</td>
-            <td class="text-end">
-              <div class="d-flex justify-content-end gap-2">
-                <form method="post" action="{% url 'turnos:confirmar_turno' t.id %}" class="m-0">
-                  {% csrf_token %}
-                  <button class="btn btn-sm btn-primary-soltat"><i class="bi bi-check2-circle me-1"></i>Confirmar</button>
-                </form>
-                <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="collapse" data-bs-target="#rechazo{{ t.id }}">
-                  <i class="bi bi-x-circle me-1"></i>Rechazar
-                </button>
-              </div>
-              <form method="post" action="{% url 'turnos:cancelar_turno_recorredor' t.id %}" class="collapse mt-2" id="rechazo{{ t.id }}">
+  <!-- Indicadores (valores que ya entrega el sistema) -->
+  <section class="rec-indicadores" aria-label="Resumen">
+    <div class="rec-dato rec-dato-dorado">
+      <i class="bi bi-hourglass-split rec-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Pendientes de confirmación</span><strong>{{ total_pendientes }}</strong></div>
+    </div>
+    <div class="rec-dato">
+      <i class="bi bi-calendar-check rec-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Próximos turnos confirmados</span><strong>{{ page_confirmados.paginator.count }}</strong></div>
+    </div>
+    <div class="rec-dato">
+      <i class="bi bi-people rec-dato-icono" aria-hidden="true"></i>
+      <div><span class="emp-dato-titulo">Cupos que asignó</span><strong>{{ cupos|length }}</strong></div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       Pendientes de confirmación
+       ===================================================================== -->
+  <section class="emp-tabla-caja rec-tabla-caja mb-4" aria-labelledby="recPendientes">
+    <div class="rec-caja-cabecera">
+      <h2 id="recPendientes" class="emp-titulo"><i class="bi bi-inbox" aria-hidden="true"></i> Pendientes de confirmación</h2>
+      <span class="rec-contador">{{ total_pendientes }}</span>
+    </div>
+    <p class="emp-ayuda rec-ayuda">Al confirmar, el sistema asigna la fecha, el horario y la rampa según el nivel de cumplimiento del productor.</p>
+
+    <table class="emp-tabla rec-tabla rec-tabla-pendientes">
+      <caption class="visually-hidden">Solicitudes pendientes de confirmación</caption>
+      <thead>
+        <tr>
+          <th scope="col">Código</th>
+          <th scope="col">Productor</th>
+          <th scope="col">Cumplimiento</th>
+          <th scope="col">Duración estimada</th>
+          <th scope="col">Corte</th>
+          <th scope="col" class="text-end">Kilos</th>
+          <th scope="col">Patente</th>
+          <th scope="col" class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in pendientes %}
+        <tr class="emp-fila emp-fila-pendiente">
+          <td class="emp-codigo" data-label="Código"><span class="rec-codigo">{{ t.codigo }}</span></td>
+          <td class="rec-productor" data-label="Productor">
+            <span>
+              <strong>{{ t.productor.get_nombre_completo }}</strong>
+              <span class="d-block emp-sub">CUIT/DNI: {{ t.productor.cuit_dni }}</span>
+            </span>
+          </td>
+          <td class="emp-estado rec-cumplimiento" data-label="Cumplimiento">
+            <span class="rec-nivel rec-nivel-{{ t.cumplimiento.css }}">
+              {% if t.cumplimiento.css == 'success' %}<i class="bi bi-shield-check" aria-hidden="true"></i>
+              {% elif t.cumplimiento.css == 'warning' %}<i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+              {% elif t.cumplimiento.css == 'danger' %}<i class="bi bi-shield-x" aria-hidden="true"></i>
+              {% else %}<i class="bi bi-shield-lock" aria-hidden="true"></i>{% endif %}
+              {{ t.cumplimiento.nivel_display }}
+            </span>
+          </td>
+          <td class="rec-duracion" data-label="Duración estimada">
+            <span>
+              <strong class="d-block"><i class="bi bi-hourglass-split" aria-hidden="true"></i> {{ t.duracion_estimada_display }}</strong>
+              <span class="d-block emp-sub">Fecha y horario al confirmar</span>
+            </span>
+          </td>
+          <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+          <td class="emp-num" data-label="Kilos">{{ t.kilos_estimados|intcomma }} kg</td>
+          <td class="rec-patente" data-label="Patente">{% if t.patente_vehiculo %}<span class="rec-patente-valor">{{ t.patente_vehiculo }}</span>{% else %}<span class="emp-sub">Sin informar</span>{% endif %}</td>
+          <td class="emp-accion rec-accion" data-label="Acciones">
+            <div class="rec-acciones">
+              <form method="post" action="{% url 'turnos:confirmar_turno' t.id %}" class="m-0">
                 {% csrf_token %}
-                <div class="input-group input-group-sm">
-                  <input type="text" name="mensaje" class="form-control" placeholder="Motivo (opcional)">
-                  <button class="btn btn-danger">Rechazar</button>
-                </div>
+                <button class="rec-btn rec-btn-confirmar"><i class="bi bi-check2-circle" aria-hidden="true"></i> Confirmar</button>
               </form>
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="8" class="text-center text-muted py-4">No hay solicitudes pendientes.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+              <button class="rec-btn rec-btn-peligro" type="button" data-bs-toggle="collapse" data-bs-target="#rechazo{{ t.id }}"
+                aria-expanded="false" aria-controls="rechazo{{ t.id }}">
+                <i class="bi bi-x-circle" aria-hidden="true"></i> Rechazar
+              </button>
+            </div>
+            <form method="post" action="{% url 'turnos:cancelar_turno_recorredor' t.id %}" class="collapse rec-motivo" id="rechazo{{ t.id }}">
+              {% csrf_token %}
+              <label for="motivoRechazo{{ t.id }}" class="visually-hidden">Motivo del rechazo (opcional)</label>
+              <input type="text" name="mensaje" id="motivoRechazo{{ t.id }}" class="form-control" placeholder="Motivo (opcional)">
+              <button class="rec-btn rec-btn-peligro-lleno">Rechazar</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr class="emp-vacia"><td colspan="8"><i class="bi bi-inbox" aria-hidden="true"></i> No hay solicitudes pendientes.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
     {% include 'turnos/_paginacion.html' with page_obj=page_pendientes param_name='page_pend' %}
-  </div>
+  </section>
 
   <div class="row g-4">
+    <!-- ===================================================================
+         Próximos turnos confirmados
+         =================================================================== -->
     <div class="col-xl-8">
-      <h2 class="h5 fw-bold mb-2">Próximos turnos confirmados</h2>
-      <div class="card-soltat p-0 overflow-hidden shadow-sm">
-        <div class="table-responsive">
-          <table class="table table-soltat align-middle mb-0">
-            <thead><tr><th>Código</th><th>Productor</th><th>Fecha y horario</th><th>Corte</th><th class="text-end">Kilos</th><th class="text-end">Acciones</th></tr></thead>
-            <tbody>
-              {% for t in confirmados %}
-              <tr>
-                <td><a href="{% url 'turnos:comprobante' t.codigo %}" class="font-monospace text-decoration-none" style="color: var(--color-primary);">{{ t.codigo }}</a></td>
-                <td>{{ t.productor.get_nombre_completo }}</td>
-                <td><span class="tabular-nums">{{ t.fecha_entrega|date:"d/m/Y" }}</span> <span class="text-muted small">· {{ t.horario_display }} hs ({{ t.duracion_display }})</span>{% if t.rampa %} <span class="badge-rampa">{{ t.rampa }}</span>{% endif %}</td>
-                <td>{{ t.get_corte_tabaco_display }}</td>
-                <td class="text-end tabular-nums">{{ t.kilos_estimados|intcomma }} kg</td>
-                <td class="text-end">
-                  <button class="btn btn-sm btn-outline-danger" type="button" data-bs-toggle="collapse" data-bs-target="#cancela{{ t.id }}">Cancelar</button>
-                  <form method="post" action="{% url 'turnos:cancelar_turno_recorredor' t.id %}" class="collapse mt-2" id="cancela{{ t.id }}">
-                    {% csrf_token %}
-                    <div class="input-group input-group-sm">
-                      <input type="text" name="mensaje" class="form-control" placeholder="Motivo (opcional)">
-                      <button class="btn btn-danger">Cancelar turno</button>
-                    </div>
-                  </form>
-                </td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="6" class="text-center text-muted py-4">No hay turnos confirmados próximos.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+      <section class="emp-tabla-caja rec-tabla-caja h-100" aria-labelledby="recConfirmados">
+        <div class="rec-caja-cabecera">
+          <h2 id="recConfirmados" class="emp-titulo"><i class="bi bi-calendar-check" aria-hidden="true"></i> Próximos turnos confirmados</h2>
         </div>
+
+        <table class="emp-tabla rec-tabla rec-tabla-confirmados">
+          <caption class="visually-hidden">Próximos turnos confirmados</caption>
+          <thead>
+            <tr>
+              <th scope="col">Código</th>
+              <th scope="col">Productor</th>
+              <th scope="col">Fecha y horario</th>
+              <th scope="col">Corte</th>
+              <th scope="col" class="text-end">Kilos</th>
+              <th scope="col" class="text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in confirmados %}
+            <tr class="emp-fila emp-fila-confirmado">
+              <td class="emp-codigo" data-label="Código"><a href="{% url 'turnos:comprobante' t.codigo %}">{{ t.codigo }}</a></td>
+              <td class="rec-productor" data-label="Productor"><strong>{{ t.productor.get_nombre_completo }}</strong></td>
+              <td class="rec-fecha" data-label="Fecha y horario">
+                <span>
+                  <span class="d-block rec-fecha-dia"><i class="bi bi-calendar-event" aria-hidden="true"></i> {{ t.fecha_entrega|date:"d/m/Y" }}</span>
+                  <span class="d-block emp-sub"><i class="bi bi-clock" aria-hidden="true"></i> {{ t.horario_display }} hs ({{ t.duracion_display }})</span>
+                  {% if t.rampa %}<span class="badge-rampa">{{ t.rampa }}</span>{% endif %}
+                </span>
+              </td>
+              <td data-label="Corte">{{ t.get_corte_tabaco_display }}</td>
+              <td class="emp-num" data-label="Kilos">{{ t.kilos_estimados|intcomma }} kg</td>
+              <td class="emp-accion rec-accion" data-label="Acciones">
+                <div class="rec-acciones">
+                  <button class="rec-btn rec-btn-peligro" type="button" data-bs-toggle="collapse" data-bs-target="#cancela{{ t.id }}"
+                    aria-expanded="false" aria-controls="cancela{{ t.id }}">
+                    <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
+                  </button>
+                </div>
+                <form method="post" action="{% url 'turnos:cancelar_turno_recorredor' t.id %}" class="collapse rec-motivo" id="cancela{{ t.id }}">
+                  {% csrf_token %}
+                  <label for="motivoCancela{{ t.id }}" class="visually-hidden">Motivo de la cancelación (opcional)</label>
+                  <input type="text" name="mensaje" id="motivoCancela{{ t.id }}" class="form-control" placeholder="Motivo (opcional)">
+                  <button class="rec-btn rec-btn-peligro-lleno">Cancelar turno</button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr class="emp-vacia"><td colspan="6"><i class="bi bi-calendar-x" aria-hidden="true"></i> No hay turnos confirmados próximos.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
         {% include 'turnos/_paginacion.html' with page_obj=page_confirmados param_name='page_conf' %}
-      </div>
+      </section>
     </div>
 
+    <!-- ===================================================================
+         Cupos que asignó
+         =================================================================== -->
     <div class="col-xl-4">
-      <h2 class="h5 fw-bold mb-2">Cupos que asignó</h2>
-      <div class="card-soltat p-3 shadow-sm">
-        {% for c in cupos %}
-          <div class="d-flex justify-content-between small py-1 border-bottom">
-            <span>{{ c.productor.get_nombre_completo }}</span>
-            <span class="tabular-nums">{{ c.cupo_maximo|intcomma }} kg</span>
-          </div>
-        {% empty %}
-          <p class="small text-muted mb-0">Todavía no asignó cupos. Los cupos se cargan desde Administración.</p>
-        {% endfor %}
-      </div>
+      <section class="emp-tarjeta rec-cupos h-100" aria-labelledby="recCupos">
+        <h2 id="recCupos" class="emp-titulo"><i class="bi bi-people" aria-hidden="true"></i> Cupos que asignó</h2>
+        <p class="emp-ayuda">Kilos de temporada que cada productor puede entregar a {{ empresa.nombre }}.</p>
+        {% if cupos %}
+          <ul class="rec-cupos-lista">
+            {% for c in cupos %}
+            <li>
+              <span class="rec-cupos-nombre"><i class="bi bi-person" aria-hidden="true"></i> {{ c.productor.get_nombre_completo }}</span>
+              <strong class="rec-cupos-kilos">{{ c.cupo_maximo|intcomma }} kg</strong>
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="rec-vacio"><i class="bi bi-info-circle" aria-hidden="true"></i> Todavía no asignó cupos. Los cupos se cargan desde Administración.</p>
+        {% endif %}
+      </section>
     </div>
   </div>
 </div>
