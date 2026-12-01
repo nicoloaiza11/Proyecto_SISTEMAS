@@ -39,3 +39,61 @@ def bases_demo_permitidas(entorno):
     """Nombres de bases PostgreSQL autorizadas para datos de demostración (SOLTAT_BASES_DEMO, separadas por coma)."""
     texto = entorno.get('SOLTAT_BASES_DEMO') or ''
     return tuple(nombre.strip() for nombre in texto.split(',') if nombre.strip())
+
+
+# ---------------------------------------------------------------------------
+# Configuración obligatoria de producción (SOLTAT_ENTORNO=produccion)
+# ---------------------------------------------------------------------------
+# Clave que trae settings.py por defecto: nunca sirve para producción.
+CLAVE_POR_DEFECTO = 'django-insecure-soltat-acopio-tabacalero-2026-secret-key-production-ready'
+
+# Reglas de contraseña de producción (también las usa inicializar_soltat admin).
+VALIDADORES_PRODUCCION = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 10}},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
+
+
+def _lista(texto):
+    return [parte.strip() for parte in (texto or '').split(',') if parte.strip()]
+
+
+def configuracion_produccion(entorno):
+    """
+    Valores de settings obligatorios en producción. Si falta algo, el sistema
+    no arranca (ImproperlyConfigured con TODOS los problemas).
+    """
+    errores = []
+    debug = (entorno.get('DJANGO_DEBUG') or '').strip()
+    if debug and debug != 'False':
+        errores.append('DJANGO_DEBUG debe ser False (o no definirse) en producción.')
+    clave = (entorno.get('DJANGO_SECRET_KEY') or '').strip()
+    if (not clave or clave == CLAVE_POR_DEFECTO or clave.startswith('django-insecure')
+            or len(clave) < 50 or len(set(clave)) < 5):
+        errores.append('DJANGO_SECRET_KEY debe ser una clave propia y aleatoria de al menos 50 caracteres.')
+    hosts = _lista(entorno.get('DJANGO_ALLOWED_HOSTS'))
+    if not hosts or '*' in hosts:
+        errores.append('DJANGO_ALLOWED_HOSTS debe listar los dominios del sistema (sin "*"), separados por coma.')
+    origenes = _lista(entorno.get('DJANGO_CSRF_TRUSTED_ORIGINS'))
+    if not origenes:
+        errores.append('DJANGO_CSRF_TRUSTED_ORIGINS debe listar las direcciones https:// del sistema, separadas por coma.')
+    errores += [f'DJANGO_CSRF_TRUSTED_ORIGINS: {o!r} debe empezar con https://.' for o in origenes
+                if not o.startswith('https://')]
+    if errores:
+        raise ImproperlyConfigured('Configuración de producción incompleta:\n- ' + '\n- '.join(errores))
+    valores = {
+        'DEBUG': False,
+        'SECRET_KEY': clave,
+        'ALLOWED_HOSTS': hosts,
+        'CSRF_TRUSTED_ORIGINS': origenes,
+        'SESSION_COOKIE_SECURE': True,
+        'CSRF_COOKIE_SECURE': True,
+        'SESSION_COOKIE_HTTPONLY': True,
+        'AUTH_PASSWORD_VALIDATORS': VALIDADORES_PRODUCCION,
+    }
+    # Detrás de un proxy que termina HTTPS (nginx, Render, etc.).
+    if (entorno.get('DJANGO_DETRAS_DE_PROXY_HTTPS') or '').strip() == 'True':
+        valores['SECURE_PROXY_SSL_HEADER'] = ('HTTP_X_FORWARDED_PROTO', 'https')
+    return valores

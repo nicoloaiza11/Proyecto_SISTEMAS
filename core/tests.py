@@ -104,3 +104,51 @@ class ConfiguracionBaseDatosTests(SimpleTestCase):
         entorno = {k: '' for k in claves}
         entorno['DB_ENGINE'] = 'sqlite'
         self.assertEqual(config(**entorno)['ENGINE'], 'django.db.backends.sqlite3')
+
+
+class ConfiguracionProduccionTests(SimpleTestCase):
+    """SOLTAT_ENTORNO=produccion: DEBUG, SECRET_KEY, hosts, CSRF y contraseñas obligatorios."""
+
+    CORRECTA = {
+        'DJANGO_SECRET_KEY': 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1V2w3X4y5Z6',
+        'DJANGO_ALLOWED_HOSTS': 'soltat.prueba.test, www.soltat.prueba.test',
+        'DJANGO_CSRF_TRUSTED_ORIGINS': 'https://soltat.prueba.test',
+    }
+
+    def test_configuracion_completa(self):
+        from core.entorno import configuracion_produccion
+        valores = configuracion_produccion(self.CORRECTA)
+        self.assertFalse(valores['DEBUG'])
+        self.assertEqual(valores['ALLOWED_HOSTS'], ['soltat.prueba.test', 'www.soltat.prueba.test'])
+        self.assertEqual(valores['CSRF_TRUSTED_ORIGINS'], ['https://soltat.prueba.test'])
+        self.assertTrue(valores['SESSION_COOKIE_SECURE'] and valores['CSRF_COOKIE_SECURE'])
+        minimo = [v for v in valores['AUTH_PASSWORD_VALIDATORS'] if v['NAME'].endswith('MinimumLengthValidator')]
+        self.assertEqual(minimo[0]['OPTIONS']['min_length'], 10)
+        self.assertNotIn('SECURE_PROXY_SSL_HEADER', valores)
+        con_proxy = configuracion_produccion({**self.CORRECTA, 'DJANGO_DETRAS_DE_PROXY_HTTPS': 'True'})
+        self.assertEqual(con_proxy['SECURE_PROXY_SSL_HEADER'], ('HTTP_X_FORWARDED_PROTO', 'https'))
+
+    def test_configuraciones_inseguras_no_arrancan(self):
+        from core.entorno import CLAVE_POR_DEFECTO, configuracion_produccion
+        casos = {
+            'sin nada': ({}, ['DJANGO_SECRET_KEY', 'DJANGO_ALLOWED_HOSTS', 'DJANGO_CSRF_TRUSTED_ORIGINS']),
+            'debug activo': ({'DJANGO_DEBUG': 'True'}, ['DJANGO_DEBUG']),
+            'clave por defecto': ({'DJANGO_SECRET_KEY': CLAVE_POR_DEFECTO}, ['DJANGO_SECRET_KEY']),
+            'clave corta': ({'DJANGO_SECRET_KEY': 'corta'}, ['DJANGO_SECRET_KEY']),
+            'hosts con asterisco': ({'DJANGO_ALLOWED_HOSTS': '*'}, ['DJANGO_ALLOWED_HOSTS']),
+            'origen sin https': ({'DJANGO_CSRF_TRUSTED_ORIGINS': 'http://soltat.prueba.test'}, ['https://']),
+        }
+        for nombre, (cambios, esperados) in casos.items():
+            with self.subTest(caso=nombre):
+                entorno = {} if nombre == 'sin nada' else {**self.CORRECTA, **cambios}
+                with self.assertRaises(ImproperlyConfigured) as ctx:
+                    configuracion_produccion(entorno)
+                for texto in esperados:
+                    self.assertIn(texto, str(ctx.exception))
+
+    def test_desarrollo_no_cambia(self):
+        from django.conf import settings
+        # SQLite sin variable -> desarrollo; PostgreSQL sin variable -> indeterminado. Nunca producción.
+        self.assertIn(settings.SOLTAT_ENTORNO, ('desarrollo', 'indeterminado'))
+        self.assertIn('*', settings.ALLOWED_HOSTS)  # el runner de tests agrega 'testserver'
+        self.assertFalse(getattr(settings, 'SESSION_COOKIE_SECURE', False))

@@ -1,0 +1,38 @@
+{
+  "_instrucciones": "Copiar como config_inicial.json (no se sube a git), completar TODOS los PENDIENTE con datos confirmados y ejecutar: python manage.py inicializar_soltat configurar --archivo config_inicial.json. Mientras quede un PENDIENTE no se crea nada. El acopio tiene 5 rampas (1 a 5): en \"rampas\" va la lista de las rampas que usa cada empresa, por ejemplo [1, 2].",
+  "empresas": [
+    {
+      "usuario": "PENDIENTE",
+      "cuit": "PENDIENTE",
+      "nombre": "Cooperativa de Tabacaleros de Jujuy",
+      "email": "PENDIENTE",
+      "telefono": "PENDIENTE",
+      "capacidad_diaria_kg": "PENDIENTE",
+      "velocidad_descarga_kg_hora": "PENDIENTE",
+      "horario_preferente": "PENDIENTE",
+      "rampas": "PENDIENTE"
+    },
+    {
+      "usuario": "PENDIENTE",
+      "cuit": "PENDIENTE",
+      "nombre": "Alliance One Tobacco Argentina",
+      "email": "PENDIENTE",
+      "telefono": "PENDIENTE",
+      "capacidad_diaria_kg": "PENDIENTE",
+      "velocidad_descarga_kg_hora": "PENDIENTE",
+      "horario_preferente": "PENDIENTE",
+      "rampas": "PENDIENTE"
+    },
+    {
+      "usuario": "PENDIENTE",
+      "cuit": "PENDIENTE",
+      "nombre": "Massalin Particulares",
+      "email": "PENDIENTE",
+      "telefono": "PENDIENTE",
+      "capacidad_diaria_kg": "PENDIENTE",
+      "velocidad_descarga_kg_hora": "PENDIENTE",
+      "horario_preferente": "PENDIENTE",
+      "rampas": "PENDIENTE"
+    }
+  ]
+}

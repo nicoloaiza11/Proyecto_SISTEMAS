@@ -94,3 +94,6 @@ def texto_duracion(minutos) -> str:
     if horas and resto:
         return f'{horas} h {resto} min'
     return f'{horas} h' if horas else f'{resto} min'
+
+# El centro de acopio tiene 5 rampas (puertas) de descarga, numeradas del 1 al 5.
+CANTIDAD_RAMPAS = 5

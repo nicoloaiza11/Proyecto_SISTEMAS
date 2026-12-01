@@ -6,12 +6,14 @@ import uuid
 from datetime import datetime, time
 from decimal import Decimal
 
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F
 from django.utils import timezone
 
 from accounts.models import EmpresaAcopio, OperadorAcopio, Productor, Recorredor
 from .choices import (
+    CANTIDAD_RAMPAS,
     DURACION_FRANJA_MIN,
     FRANJAS_HORARIAS,
     INICIO_FRANJA,
@@ -50,9 +52,13 @@ class Rampa(models.Model):
     """
     Rampa (puerta) de descarga del centro de acopio. Atiende un camión a la vez
     (sus tramos reservados están en OcupacionRampa) y la pueden usar solo las
-    empresas habilitadas en ella.
+    empresas habilitadas en ella. El acopio tiene 5 rampas, numeradas del 1 al 5.
     """
-    numero = models.PositiveSmallIntegerField(unique=True, verbose_name='Número')
+    numero = models.PositiveSmallIntegerField(
+        unique=True, verbose_name='Número',
+        validators=[MinValueValidator(1), MaxValueValidator(CANTIDAD_RAMPAS)],
+        help_text=f'Del 1 al {CANTIDAD_RAMPAS}.',
+    )
     empresas = models.ManyToManyField(
         EmpresaAcopio, related_name='rampas', verbose_name='Empresas habilitadas',
         help_text='Empresas que pueden descargar en esta rampa.',
@@ -63,6 +69,11 @@ class Rampa(models.Model):
         verbose_name = 'Rampa de descarga'
         verbose_name_plural = 'Rampas de descarga'
         ordering = ['numero']
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(numero__gte=1, numero__lte=CANTIDAD_RAMPAS), name='rampa_numero_1_a_5',
+            ),
+        ]
 
     def __str__(self):
         return f'Rampa {self.numero}'
