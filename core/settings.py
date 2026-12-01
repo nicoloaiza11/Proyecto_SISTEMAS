@@ -7,7 +7,7 @@ from pathlib import Path
 import os
 
 from core.base_datos import configuracion_base_datos
-from core.entorno import bases_demo_permitidas, resolver_entorno
+from core.entorno import bases_demo_permitidas, configuracion_produccion, resolver_entorno
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -22,13 +22,13 @@ if ENV_FILE.exists():
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
-    'DJANGO_SECRET_KEY',
+# Vacía o sin definir = clave de desarrollo. En producción es obligatoria una propia (core/entorno.py).
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or \
     'django-insecure-soltat-acopio-tabacalero-2026-secret-key-production-ready'
-)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
+# Vacío o sin definir = True (desarrollo, como siempre). En producción se fuerza False.
+DEBUG = (os.environ.get('DJANGO_DEBUG') or 'True') == 'True'
 
 ALLOWED_HOSTS = ['*']
 
@@ -151,3 +151,11 @@ WHATSAPP_TEMPLATE_LANG = os.environ.get('WHATSAPP_TEMPLATE_LANG', 'es_AR').strip
 
 
 
+
+# ---------------------------------------------------------------------------
+# Producción: DEBUG, SECRET_KEY, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, cookies
+# seguras y contraseñas fuertes son obligatorios (ver core/entorno.py). En los
+# demás entornos no cambia nada.
+# ---------------------------------------------------------------------------
+if SOLTAT_ENTORNO == 'produccion':
+    globals().update(configuracion_produccion(os.environ))

@@ -19,3 +19,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
+
+# Configuración inicial real de producción (datos de empresas)
+config_inicial.json

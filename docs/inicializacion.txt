@@ -69,17 +69,41 @@ Base de desarrollo nueva desde cero (borra los datos locales):
 
 4. PRODUCCIÓN
 -------------
+.env del servidor (fuera de git), además de DB_ENGINE=postgres y POSTGRES_*:
+    SOLTAT_ENTORNO=produccion
+    DJANGO_SECRET_KEY=<clave aleatoria propia, 50+ caracteres>
+    DJANGO_ALLOWED_HOSTS=<dominios, separados por coma>
+    DJANGO_CSRF_TRUSTED_ORIGINS=<https://dominio, separados por coma>
+    DJANGO_DETRAS_DE_PROXY_HTTPS=True   (si un proxy termina el HTTPS)
+    SOLTAT_URL_PUBLICA=https://<dominio>
+  Si falta alguna, el sistema no arranca. En producción DEBUG queda en False,
+  las cookies son seguras y las contraseñas exigen 10+ caracteres, no comunes
+  ni solo números.
+
+Pasos (en este orden):
     python manage.py migrate
     python manage.py inicializar_soltat marcar-produccion --base <nombre de la base>
-  Requiere SOLTAT_ENTORNO=produccion y una base sin usuarios de demostración.
-  Pendiente de implementar: inicializar_soltat admin, configurar y verificar.
+    python manage.py inicializar_soltat admin --usuario <u> --cuit <cuit> --email <email>
+        (la contraseña se escribe de forma oculta; o --clave-desde-entorno con
+         SOLTAT_ADMIN_PASSWORD, que se borra después; nunca en archivos)
+    copiar config_inicial.ejemplo.json como config_inicial.json (no va a git),
+    completar TODOS los PENDIENTE con datos confirmados y ejecutar:
+    python manage.py inicializar_soltat configurar --archivo config_inicial.json
+        (valida todo antes de escribir; si algo falta no crea nada; las empresas
+         se crean sin clave; repetirlo no duplica; los cambios exigen --actualizar;
+         nunca borra empresas ni rampas)
+    En /admin: definir la clave de cada empresa, crear recorredores (uno por
+    empresa como mínimo), operadores, productores y cupos.
+    python manage.py inicializar_soltat verificar
+        (solo lectura: lista lo que falta; termina con error hasta que esté todo)
 
-5. PENDIENTE DE DECISIÓN: CANTIDAD DE RAMPAS
---------------------------------------------
-  - Código actual: 5 rampas (migración turnos 0007_cargar_rampas y seed_data),
-    con el reparto Massalin 1-2, Alliance One 3-5, Cooperativa 1-5.
-  - Especificación operativa ("Sistema de Gestión Logística y Distribución de
-    Cupos de Acopio"): 6 puertas (bahías/rampas) de descarga simultánea, con
-    50.000 kg y 3.125 kg/h por puerta.
-  No se cambia nada hasta que el equipo decida. En una base limpia la migración
-  deja 5 rampas sin empresas asignadas.
+5. RAMPAS DE DESCARGA
+---------------------
+  El acopio tiene 5 rampas, numeradas del 1 al 5 (turnos.choices.CANTIDAD_RAMPAS).
+  - La migración turnos 0007 las crea; la 0013 impide, en la base de datos y
+    en /admin, cualquier número fuera de 1 a 5.
+  - inicializar_soltat configurar crea solo las que falten de 1 a 5 y asigna a
+    cada empresa las rampas de su lista "rampas" (varias empresas pueden
+    compartir una rampa). El archivo no lleva cantidad de rampas.
+  - inicializar_soltat verificar exige exactamente las rampas 1 a 5 y que cada
+    empresa activa tenga al menos una rampa activa.
