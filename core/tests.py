@@ -81,6 +81,16 @@ class ConfiguracionBaseDatosTests(SimpleTestCase):
             with self.subTest(entorno=entorno), self.assertRaises(ImproperlyConfigured):
                 config(**entorno)
 
+    def test_la_base_de_tests_no_puede_ser_la_base_real(self):
+        """Si coincidieran, los tests borrarían la base real y se la trataría como base de test."""
+        for entorno in ({'POSTGRES_DB': 'soltat', 'POSTGRES_TEST_DB': 'soltat'},
+                        {'POSTGRES_DB': 'soltat', 'POSTGRES_TEST_DB': ' soltat '},
+                        {'DB_NAME': 'vieja', 'POSTGRES_TEST_DB': 'vieja'}):
+            with self.subTest(entorno=entorno), self.assertRaisesMessage(ImproperlyConfigured, 'POSTGRES_TEST_DB'):
+                config(DB_ENGINE='postgres', **entorno)
+        self.assertEqual(config(DB_ENGINE='postgres', POSTGRES_DB='soltat', POSTGRES_TEST_DB='')['TEST']['NAME'],
+                         'test_soltat')
+
     def test_env_example_usa_los_mismos_nombres_que_el_codigo(self):
         ejemplo = (Path(__file__).resolve().parent.parent / '.env.example').read_text(encoding='utf-8')
         claves = {linea.split('=', 1)[0].strip() for linea in ejemplo.splitlines()

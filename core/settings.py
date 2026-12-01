@@ -7,6 +7,7 @@ from pathlib import Path
 import os
 
 from core.base_datos import configuracion_base_datos
+from core.entorno import bases_demo_permitidas, resolver_entorno
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -80,6 +81,13 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # variables POSTGRES_* en el archivo .env (ver .env.example y core/base_datos.py).
 DB_ENGINE = (os.environ.get('DB_ENGINE') or 'sqlite').strip().lower()
 DATABASES = configuracion_base_datos(os.environ, BASE_DIR)
+
+# Entorno: desarrollo | pruebas | demo | produccion (ver core/entorno.py).
+# Sin la variable, con SQLite se asume desarrollo (como hasta ahora); con
+# PostgreSQL queda indeterminado y seed_data se niega a ejecutarse.
+SOLTAT_ENTORNO = resolver_entorno(os.environ, DB_ENGINE)
+# Bases PostgreSQL autorizadas para cargar datos de demostración (separadas por coma).
+SOLTAT_BASES_DEMO = bases_demo_permitidas(os.environ)
 
 # Modelo de Usuario Personalizado
 AUTH_USER_MODEL = 'accounts.Usuario'

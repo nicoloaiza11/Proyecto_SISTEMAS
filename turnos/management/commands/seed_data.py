@@ -1,8 +1,17 @@
 """
-Carga datos de prueba para SOLTAT.
+Carga datos de DEMOSTRACIÓN para SOLTAT (desarrollo, pruebas y demos). Nunca en producción.
 
-    python manage.py seed_data          # crea lo que falte
-    python manage.py seed_data --reset  # borra turnos y cupos y los vuelve a crear
+    # Base nueva y vacía (después de migrate). Hay que escribir el nombre de la base:
+    python manage.py seed_data --nueva-base-demo db.sqlite3
+    # Volver a cargar los datos de demo (solo si nada cambió desde que se crearon):
+    python manage.py seed_data --reset --confirmar
+    # Adoptar una base existente como demo: primero revisar, después confirmar con el código:
+    python manage.py seed_data --adoptar-base-existente
+    python manage.py seed_data --adoptar-base-existente --confirmar XXXX-XXXX-XXXX
+    # Incluir registros dudosos (solo si se revisaron uno por uno):
+    python manage.py seed_data --adoptar-base-existente --incluir-registros SLT-...,cupo:7 --confirmar XXXX-XXXX-XXXX
+
+Las reglas de protección están en turnos/proteccion_datos.py y docs/inicializacion.txt.
 
 Usuarios de prueba (DNI/CUIT · contraseña):
     Administrador   20000000001 · admin123        (también usuario 'admin')
@@ -18,17 +27,18 @@ import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
-from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
 from django.utils import timezone
 
 from accounts.models import Administrador, EmpresaAcopio, OperadorAcopio, Productor, Recorredor, Usuario
+from turnos import proteccion_datos as proteccion
 from turnos import services
 from turnos.choices import (
     CIERRE_MIN, FRANJAS_HORARIAS, INICIO_FRANJA, INTERVALO_MIN, CorteTabaco, EstadoTurno,
     HorarioPreferente, a_hora,
 )
-from turnos.models import Comprobante, CupoProductor, Rampa, RegistroOperador, Turno
+from turnos.models import Comprobante, CupoProductor, MarcaBase, OcupacionRampa, Rampa, RegistroOperador, Turno
 
 FRANJAS = [valor for valor, _ in FRANJAS_HORARIAS]
 
@@ -45,19 +55,187 @@ def crear_usuario(modelo, username, password, cuit_dni, **datos):
 
 
 class Command(BaseCommand):
-    help = 'Carga usuarios, empresas, cupos y turnos de prueba.'
+    help = 'Carga datos de demostración (nunca en producción). Ver el encabezado del archivo.'
 
     def add_arguments(self, parser):
-        parser.add_argument('--reset', action='store_true', help='Borra turnos y cupos antes de cargar.')
+        parser.add_argument('--nueva-base-demo', metavar='NOMBRE_DE_LA_BASE',
+                            help='Marca una base VACÍA como demo y carga los datos. Hay que escribir su nombre exacto.')
+        parser.add_argument('--reset', action='store_true',
+                            help='Borra los datos de demo y los vuelve a crear (exige --confirmar).')
+        parser.add_argument('--adoptar-base-existente', action='store_true',
+                            help='Audita una base sin marca para adoptarla como demo (sin --confirmar no escribe nada).')
+        parser.add_argument('--incluir-registros', default='',
+                            help='Registros dudosos aceptados a mano, separados por coma (códigos de turno o cupo:ID).')
+        parser.add_argument('--confirmar', nargs='?', const=True, default=None,
+                            help='Confirma el reset, o la adopción con el código que mostró la auditoría.')
+        parser.add_argument('--base', metavar='NOMBRE_DE_LA_BASE',
+                            help='Nombre exacto de la base (obligatorio en PostgreSQL para adoptar).')
 
-    @transaction.atomic
     def handle(self, *args, **options):
+        try:
+            if options['adoptar_base_existente']:
+                return self._adoptar(options)
+            if options['reset']:
+                return self._reset(options)
+            return self._cargar(options)
+        except proteccion.ErrorProteccion as error:
+            raise CommandError('Operación rechazada para proteger los datos. No se modificó nada.\n- '
+                               + '\n- '.join(error.motivos))
+
+    # ------------------------------------------------------------------
+    # Carga en una base demo nueva (o en una demo sin datos)
+    # ------------------------------------------------------------------
+    def _cargar(self, options):
+        nueva = options['nueva_base_demo']
+        marca = proteccion.obtener_marca()
+        if marca and marca.tipo == MarcaBase.PRODUCCION:
+            raise proteccion.ErrorProteccion('La base está marcada como PRODUCCIÓN: seed_data nunca se ejecuta en producción.')
+        if marca is None:
+            if not nueva:
+                if proteccion.base_vacia():
+                    motivo = (f'La base no tiene marca. Para cargar datos de demo en esta base vacía use: '
+                              f'seed_data --nueva-base-demo {proteccion.identificador_para_confirmar()}')
+                else:
+                    motivo = ('La base no tiene marca y ya tiene datos: no se puede saber si son de demostración. '
+                              'Para adoptarla como demo, primero audítela con: seed_data --adoptar-base-existente')
+                raise proteccion.ErrorProteccion(motivo)
+            proteccion.comprobar_permiso_demo(nombre_confirmado=nueva, exigir_nombre=True)
+            if not proteccion.base_vacia():
+                raise proteccion.ErrorProteccion(
+                    '--nueva-base-demo solo se usa en una base vacía (sin usuarios ni datos de operación). '
+                    'Para una base con datos use --adoptar-base-existente.')
+        else:
+            proteccion.comprobar_permiso_demo()
+            registros = (marca.manifiesto or {}).get('registros', {})
+            if registros.get('turnos') or registros.get('cupos') or Turno.objects.exists() or CupoProductor.objects.exists():
+                self.stdout.write(self.style.WARNING(
+                    'La base demo ya tiene datos; no se modificó nada. Para recargarlos: seed_data --reset --confirmar'))
+                return
+
+        with transaction.atomic():
+            proteccion.bloquear_escrituras()
+            marca = proteccion.obtener_marca()
+            if marca is None:
+                if not proteccion.base_vacia():
+                    raise proteccion.ErrorProteccion('La base dejó de estar vacía mientras se preparaba la carga.')
+                marca = MarcaBase.objects.create(tipo=MarcaBase.DEMO, origen=MarcaBase.ORIGEN_SEED)
+            elif marca.tipo != MarcaBase.DEMO:
+                raise proteccion.ErrorProteccion('La base no está marcada como demo.')
+            self._generar()
+            self._guardar_manifiesto(marca)
+
+    # ------------------------------------------------------------------
+    # Reset: solo si cada registro coincide con el manifiesto
+    # ------------------------------------------------------------------
+    def _reset(self, options):
+        if options['confirmar'] is not True:
+            raise proteccion.ErrorProteccion('El reset borra los datos de demostración: agregue --confirmar.')
+        marca = proteccion.obtener_marca()
+        if marca is None or marca.tipo != MarcaBase.DEMO:
+            raise proteccion.ErrorProteccion('El reset solo se permite en una base marcada como demo.')
+        proteccion.comprobar_permiso_demo()
+        with transaction.atomic():
+            proteccion.bloquear_escrituras()
+            marca = proteccion.obtener_marca()
+            problemas = proteccion.problemas_para_reset(marca.manifiesto)
+            if problemas:
+                raise proteccion.ErrorProteccion(
+                    ['No se puede garantizar que todos los datos sean de demostración:'] + problemas
+                    + ['Para empezar de cero, cree una base nueva (no se ofrece forzar el borrado).'])
+            guardados = marca.manifiesto['registros']
+            turnos = Turno.objects.filter(pk__in=[int(k) for k in guardados['turnos']])
+            cupos = CupoProductor.objects.filter(pk__in=[int(k) for k in guardados['cupos']])
+            self.stdout.write(
+                f'Se borran solo los datos del manifiesto: {turnos.count()} turnos (con '
+                f'{OcupacionRampa.objects.filter(turno__in=turnos).count()} ocupaciones, '
+                f'{RegistroOperador.objects.filter(turno__in=turnos).count()} pesajes y '
+                f'{Comprobante.objects.filter(turno__in=turnos).count()} comprobantes) y {cupos.count()} cupos.')
+            turnos.delete()
+            cupos.delete()
+            self._generar()
+            self._guardar_manifiesto(marca)
+
+    # ------------------------------------------------------------------
+    # Adopción de una base existente en dos pasos
+    # ------------------------------------------------------------------
+    def _adoptar(self, options):
+        if proteccion.obtener_marca():
+            raise proteccion.ErrorProteccion('La base ya tiene una marca: no se puede adoptar.')
+        proteccion.comprobar_permiso_demo(
+            nombre_confirmado=options['base'], exigir_nombre=(connection.vendor != 'sqlite' or bool(options['base'])))
+        incluidos = [c for c in (options['incluir_registros'] or '').split(',') if c.strip()]
+        auditoria = proteccion.auditar_adopcion(incluidos)
+        self._informe_adopcion(auditoria)
+        codigo = options['confirmar']
+        if not auditoria.adoptable:
+            raise proteccion.ErrorProteccion('La base no se puede adoptar tal como está (ver el informe). No se escribió nada.')
+        if not isinstance(codigo, str):
+            self.stdout.write(self.style.WARNING(
+                f'\nAuditoría sin cambios. Para adoptar EXACTAMENTE este estado, ejecute:\n'
+                f'  python manage.py seed_data --adoptar-base-existente'
+                + (f' --base {options["base"]}' if options['base'] else '')
+                + (f' --incluir-registros {",".join(auditoria.incluidos)}' if auditoria.incluidos else '')
+                + f' --confirmar {auditoria.codigo}'))
+            return
+
+        with transaction.atomic():
+            proteccion.bloquear_escrituras()
+            if proteccion.obtener_marca():
+                raise proteccion.ErrorProteccion('Otra operación marcó la base mientras tanto.')
+            # Se repite la auditoría con las escrituras bloqueadas: si algo cambió, el código no coincide.
+            final = proteccion.auditar_adopcion(incluidos)
+            if final.codigo != codigo.strip().upper() or not final.adoptable:
+                raise proteccion.ErrorProteccion(
+                    f'La base cambió desde la auditoría o el código no corresponde (código actual: {final.codigo}). '
+                    'Vuelva a auditar antes de confirmar.')
+            MarcaBase.objects.create(
+                tipo=MarcaBase.DEMO, origen=MarcaBase.ORIGEN_ADOPCION, codigo_confirmacion=final.codigo,
+                manifiesto=proteccion.armar_manifiesto(final.registros),
+            )
+            # La adopción solo agrega la marca: ningún otro registro puede haber cambiado.
+            if not proteccion.comparar(final.registros, proteccion.leer_registros()).vacia():
+                raise proteccion.ErrorProteccion('Se detectó un cambio en los datos durante la adopción: se deshizo todo.')
+        self.stdout.write(self.style.SUCCESS(
+            f'Base adoptada como demostración (código {final.codigo}). Solo se creó la marca: '
+            f'ningún registro existente se modificó ni se eliminó.'))
+
+    def _informe_adopcion(self, a):
+        r = a.resumen
+        self.stdout.write(self.style.MIGRATE_HEADING('Auditoría para adoptar la base como demostración (solo lectura)'))
+        self.stdout.write(
+            f'  Usuarios {r["usuarios"]} · empresas {r["empresas"]} · recorredores {r["recorredores"]} · '
+            f'rampas {r["rampas"]} · cupos {r["cupos"]}\n'
+            f'  Turnos {r["turnos"]} · ingresos {r["ingresos"]} · pesajes {r["pesajes"]} · '
+            f'comprobantes {r["comprobantes"]} · ocupaciones {r["ocupaciones"]} · permisos de usuarios {r["permisos_usuarios"]}')
+        self.stdout.write('  Usuarios: ' + ', '.join(
+            f'{u["username"]} ({"/".join(u["tipos"]) or "sin perfil"})' for u in a.registros['usuarios'].values()))
+        if a.bloqueantes:
+            self.stdout.write(self.style.ERROR(f'\nBLOQUEANTES ({len(a.bloqueantes)}): impiden la adopción'))
+            for motivo in a.bloqueantes:
+                self.stdout.write(f'  - {motivo}')
+        if a.dudosos:
+            self.stdout.write(self.style.WARNING(
+                f'\nREGISTROS DUDOSOS ({len(a.dudosos)}): solo se incorporan si se nombran en --incluir-registros'))
+            for d in a.dudosos:
+                estado = 'INCLUIDO a mano' if d['clave'] in a.incluidos else 'NO incluido'
+                self.stdout.write(f'  - [{estado}] {d["descripcion"]}')
+                for linea in d['detalle']:
+                    self.stdout.write(f'      {linea}')
+        for clave in a.no_reconocidos:
+            self.stdout.write(self.style.ERROR(f'  - {clave!r} no es un registro dudoso de esta base.'))
+        if not (a.bloqueantes or a.dudosos):
+            self.stdout.write(self.style.SUCCESS('\nTodos los registros se identifican como datos de demostración.'))
+        self.stdout.write(f'\nCódigo de esta auditoría: {a.codigo}')
+
+    def _guardar_manifiesto(self, marca):
+        marca.manifiesto = proteccion.armar_manifiesto(proteccion.leer_registros())
+        marca.save(update_fields=['manifiesto', 'actualizada_el'])
+
+    # ------------------------------------------------------------------
+    # Generación de los datos de demostración (sin cambios)
+    # ------------------------------------------------------------------
+    def _generar(self):
         random.seed(2026)
-        if options['reset']:
-            RegistroOperador.objects.all().delete()
-            Comprobante.objects.all().delete()
-            Turno.objects.all().delete()
-            CupoProductor.objects.all().delete()
 
         crear_usuario(Administrador, 'admin', 'admin123', '20000000001', first_name='Administrador',
                       email='admin@soltat.com.ar')

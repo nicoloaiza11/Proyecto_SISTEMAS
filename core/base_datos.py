@@ -91,6 +91,14 @@ def configuracion_postgres(entorno):
         'sslmode': sslmode,
         'connect_timeout': _entero(entorno, 'POSTGRES_CONNECT_TIMEOUT', 10),
     }
+    nombre_test = (entorno.get('POSTGRES_TEST_DB') or '').strip() or f'test_{nombre}'
+    if nombre_test == nombre:
+        # Los tests crean y BORRAN su base: nunca puede ser la base real. Además,
+        # turnos.proteccion_datos trata la base de test como permitida para datos demo.
+        raise ImproperlyConfigured(
+            f'POSTGRES_TEST_DB no puede ser igual a POSTGRES_DB ({nombre!r}): '
+            'los tests crean y borran esa base. Use otro nombre (por defecto test_<POSTGRES_DB>).'
+        )
     lock_timeout = _entero(entorno, 'POSTGRES_LOCK_TIMEOUT_MS', 20_000)
     if lock_timeout:
         # Pasado este tiempo PostgreSQL corta la espera con el error 55P03
@@ -107,7 +115,7 @@ def configuracion_postgres(entorno):
         # Con conexiones reutilizadas, verifica que sigan vivas antes de usarlas.
         'CONN_HEALTH_CHECKS': True,
         'OPTIONS': opciones,
-        'TEST': {'NAME': (entorno.get('POSTGRES_TEST_DB') or '').strip() or f'test_{nombre}'},
+        'TEST': {'NAME': nombre_test},
     }
 
 
