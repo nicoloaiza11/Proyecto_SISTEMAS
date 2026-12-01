@@ -46,3 +46,16 @@ def revisar_url_publica(app_configs, **kwargs):
             hint=AYUDA, id='soltat.W005',
         ))
     return avisos
+
+
+@register()
+def revisar_entorno(app_configs, **kwargs):
+    """Avisa si con PostgreSQL no se definió SOLTAT_ENTORNO (nunca se asume uno)."""
+    if getattr(settings, 'SOLTAT_ENTORNO', None) == 'indeterminado':
+        return [Warning(
+            'SOLTAT_ENTORNO no está definido y la base es PostgreSQL: el entorno es indeterminado '
+            'y seed_data no se ejecutará.',
+            hint='Defina SOLTAT_ENTORNO en el .env: produccion, pruebas, demo o desarrollo.',
+            id='soltat.W006',
+        )]
+    return []

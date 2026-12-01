@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Comprobante, CupoProductor, OcupacionRampa, Rampa, RegistroOperador, Turno
+from .models import Comprobante, CupoProductor, MarcaBase, OcupacionRampa, Rampa, RegistroOperador, Turno
 
 
 @admin.register(CupoProductor)
@@ -85,3 +85,20 @@ class ComprobanteAdmin(admin.ModelAdmin):
     list_display = ('codigo_turno', 'empresa', 'fecha_entrega', 'corte_tabaco', 'peso_real', 'precio')
     list_filter = ('empresa', 'corte_tabaco')
     search_fields = ('codigo_turno',)
+
+
+@admin.register(MarcaBase)
+class MarcaBaseAdmin(admin.ModelAdmin):
+    """Solo lectura: la marca la crean seed_data e inicializar_soltat, nunca el panel."""
+    list_display = ('tipo', 'origen', 'creada_el', 'actualizada_el')
+    fields = ('tipo', 'origen', 'id_base', 'creada_el', 'actualizada_el', 'codigo_confirmacion')
+    readonly_fields = fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

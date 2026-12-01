@@ -370,3 +370,59 @@ class Comprobante(models.Model):
         if self.peso_real is None or self.precio is None:
             return None
         return (Decimal(self.peso_real) * self.precio).quantize(Decimal('0.01'))
+
+
+class MarcaBase(models.Model):
+    """
+    Marca única que dice si esta base de datos es de DEMOSTRACIÓN o de PRODUCCIÓN.
+
+    - Una base de producción nunca puede ejecutar seed_data, sin importar la
+      configuración del entorno.
+    - En una base de demostración, `manifiesto` guarda cada registro que creó
+      seed_data (o que se adoptó de forma explícita) para poder comprobar, antes
+      de un reset, que no se agregó, modificó ni borró ningún dato.
+    - El tipo no puede cambiar: una base demo no pasa a producción ni al revés.
+    Ver turnos/proteccion_datos.py.
+    """
+    DEMO = 'demo'
+    PRODUCCION = 'produccion'
+    TIPOS = [(DEMO, 'Demostración'), (PRODUCCION, 'Producción')]
+
+    ORIGEN_SEED = 'seed'
+    ORIGEN_ADOPCION = 'adopcion'
+    ORIGEN_INICIALIZACION = 'inicializacion'
+    ORIGENES = [
+        (ORIGEN_SEED, 'Base nueva cargada con seed_data'),
+        (ORIGEN_ADOPCION, 'Base existente adoptada como demostración'),
+        (ORIGEN_INICIALIZACION, 'Inicialización de producción'),
+    ]
+
+    # Siempre True y único: garantiza en la base de datos una sola marca.
+    unica = models.BooleanField(default=True, unique=True, editable=False)
+    tipo = models.CharField(max_length=12, choices=TIPOS, verbose_name='Tipo de base')
+    origen = models.CharField(max_length=16, choices=ORIGENES, verbose_name='Origen')
+    id_base = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name='Identificador de la base')
+    creada_el = models.DateTimeField(auto_now_add=True, verbose_name='Marcada el')
+    actualizada_el = models.DateTimeField(auto_now=True, verbose_name='Manifiesto actualizado el')
+    codigo_confirmacion = models.CharField(max_length=32, blank=True, default='', verbose_name='Código de confirmación')
+    manifiesto = models.JSONField(null=True, blank=True, verbose_name='Manifiesto de datos de demostración')
+
+    class Meta:
+        verbose_name = 'Marca de la base de datos'
+        verbose_name_plural = 'Marca de la base de datos'
+        constraints = [
+            models.CheckConstraint(condition=models.Q(unica=True), name='marca_base_unica'),
+            models.CheckConstraint(condition=models.Q(tipo__in=['demo', 'produccion']), name='marca_base_tipo_valido'),
+        ]
+
+    def __str__(self):
+        return f'Base de {self.get_tipo_display().lower()} ({self.get_origen_display().lower()})'
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            anterior = MarcaBase.objects.filter(pk=self.pk).values_list('tipo', flat=True).first()
+            if anterior and anterior != self.tipo:
+                raise ValueError('El tipo de la base no puede cambiar: una base demo no pasa a producción ni al revés.')
+        if self.tipo == self.PRODUCCION and self.manifiesto:
+            raise ValueError('Una base de producción no lleva manifiesto de demostración.')
+        super().save(*args, **kwargs)

@@ -101,14 +101,27 @@ Devuelve la ocupación del día. Claves nuevas: `velocidad_descarga` y `horas` (
 
 ## 🗄️ Base de datos
 
-- **SQLite (por defecto):** ya viene cargada en `db.sqlite3`. Para volver a cargar los datos de prueba:
+- **SQLite (por defecto):** ya viene cargada en `db.sqlite3` con datos de prueba. `seed_data` carga datos de **demostración** y está protegido para no tocar nunca datos reales (ver `docs/inicializacion.txt`):
   ```bash
   python manage.py migrate
-  python manage.py seed_data --reset
+  # Base nueva y vacía: hay que escribir el nombre de la base
+  python manage.py seed_data --nueva-base-demo db.sqlite3
+  # Volver a cargar los datos de demo (solo si nada cambió desde que se crearon)
+  python manage.py seed_data --reset --confirmar
   ```
+  Una base con datos y sin marca (como el `db.sqlite3` actual) primero se audita con `seed_data --adoptar-base-existente`; nada se escribe sin confirmar con el código de esa auditoría.
+- **El `db.sqlite3` actual después de esta versión:** la aplicación funciona igual que siempre con él. Solo `seed_data` queda bloqueado (se niega y explica las opciones) hasta que la base se adopte como demo o se cree una nueva. `migrate` le agrega la tabla vacía `turnos_marcabase` y la adopción le agrega la marca: en ambos casos el archivo aparece modificado en git y **no se debe commitear** `db.sqlite3`.
+- **Empezar una base de desarrollo nueva** (borra los datos locales; conviene copiar antes el archivo; comandos de PowerShell):
+  ```powershell
+  copy db.sqlite3 ..\db_respaldo.sqlite3      # respaldo
+  del db.sqlite3
+  python manage.py migrate
+  python manage.py seed_data --nueva-base-demo db.sqlite3
+  ```
+- **Producción:** nunca usa `seed_data`. Después de `migrate`, el primer paso es `python manage.py inicializar_soltat marcar-produccion --base NOMBRE_DE_LA_BASE` (con `SOLTAT_ENTORNO=produccion`).
 - **Después de actualizar la rama:** correr siempre `python manage.py migrate`. Las migraciones de duración variable (`accounts 0003`, `turnos 0008` a `0010`) no modifican los turnos existentes: agregan columnas vacías, calculan la velocidad de cada empresa (capacidad por franja / 2) y registran en `OcupacionRampa` las rampas que ya ocupaban los turnos activos. **La migración `turnos 0008` no se puede revertir** una vez que hay turnos de duración variable (la restricción anterior de un turno por franja no admite turnos que empiezan cada 30 min).
 - **Concurrencia:** SQLite está configurado con `transaction_mode: IMMEDIATE` y `timeout: 20` (`core/settings.py`), así las reservas simultáneas se atienden de a una. En PostgreSQL las reservas bloquean la empresa y las rampas (`select_for_update`), y en ambos motores la restricción única de `OcupacionRampa` impide superposiciones.
-- **PostgreSQL 18:** poner `DB_ENGINE=postgres` en el archivo `.env`, ejecutar `migrate` y `seed_data`. El script `sql/pgadmin4_soltat.sql` documenta el esquema e incluye consultas para pgAdmin 4 (ocupación, planilla de garita, cumplimiento y cupos).
+- **PostgreSQL 18:** poner `DB_ENGINE=postgres`, las variables `POSTGRES_*` y `SOLTAT_ENTORNO` en el archivo `.env` y ejecutar `migrate`. Para una base de demo, además `SOLTAT_BASES_DEMO=nombre_de_la_base` y `seed_data --nueva-base-demo nombre_de_la_base`. El script `sql/pgadmin4_soltat.sql` documenta el esquema e incluye consultas para pgAdmin 4 (ocupación, planilla de garita, cumplimiento y cupos).
 
 ## ✅ Tests
 ```bash

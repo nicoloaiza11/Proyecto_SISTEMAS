@@ -1,0 +1,85 @@
+SOLTAT · Inicialización de bases y protección de los datos de demostración
+==========================================================================
+
+1. TIPOS DE BASE (turnos.MarcaBase)
+-----------------------------------
+Cada base lleva una marca única:
+  - demo        : datos de seed_data (desarrollo, pruebas, demostraciones).
+  - produccion  : base definitiva. Nunca ejecuta seed_data, aunque SOLTAT_ENTORNO
+                  o DEBUG estén mal configurados.
+La marca no cambia de tipo: una base demo nunca pasa a producción ni al revés.
+Se ve en /admin (solo lectura) y no se puede editar ni borrar desde el panel.
+
+2. ENTORNOS (SOLTAT_ENTORNO)
+----------------------------
+  desarrollo | pruebas | demo | produccion
+  Sin definir: SQLite -> desarrollo (como siempre); PostgreSQL -> indeterminado
+  (seed_data no corre y `manage.py check` avisa con soltat.W006).
+  En .env.example queda vacío a propósito.
+  POSTGRES_TEST_DB nunca puede ser igual a POSTGRES_DB: el sistema no arranca
+  (los tests borran su base y la protección la trataría como base de test).
+
+3. seed_data (SOLO demostración)
+--------------------------------
+Base nueva y vacía (después de migrate):
+    python manage.py seed_data --nueva-base-demo <nombre de la base>
+  Requisitos: base vacía, entorno desarrollo/pruebas/demo, DEBUG=True, base
+  autorizada (SQLite: db.sqlite3 del proyecto; PostgreSQL: listada en
+  SOLTAT_BASES_DEMO) y el nombre exacto de la base.
+
+Volver a cargar:
+    python manage.py seed_data --reset --confirmar
+  Solo borra lo que figura en el manifiesto y únicamente si NADA cambió:
+  cualquier alta, baja o modificación de usuarios, empresas, recorredores,
+  rampas y su reparto, cupos, turnos, ingresos, ocupaciones, pesajes,
+  comprobantes o permisos impide el borrado. Única excepción tolerada: la
+  cancelación automática por ausencia que hace el sistema (verificada campo por
+  campo). El clima guardado en los turnos no se compara (lo refresca el sistema).
+  Si no puede garantizarse, se niega: para empezar de cero se crea una base nueva.
+
+Adoptar una base existente (por ejemplo, el db.sqlite3 actual):
+    python manage.py seed_data --adoptar-base-existente            # auditoría, no escribe
+    python manage.py seed_data --adoptar-base-existente --confirmar XXXX-XXXX-XXXX
+  - Paso 1: informe completo; bloqueantes (usuarios reales, inconsistencias,
+    reparto distinto) impiden adoptar; los dudosos (registros que seed_data no
+    genera, como turnos cargados a mano) se muestran detallados.
+  - Los dudosos solo se incorporan nombrándolos uno por uno:
+        --incluir-registros SLT-20261124-5DE0,SLT-20261126-7496
+  - Paso 2: con el código de la auditoría. La revisión se repite con las
+    escrituras bloqueadas (SQLite: BEGIN IMMEDIATE; PostgreSQL: LOCK TABLE); si
+    algo cambió, el código no coincide y no se escribe nada. Solo se crea la
+    marca y el manifiesto: ningún registro existente se modifica ni se borra.
+  - En PostgreSQL hay que agregar --base <nombre exacto>.
+
+3 bis. EL db.sqlite3 ACTUAL Y LAS BASES DE DESARROLLO NUEVAS
+------------------------------------------------------------
+db.sqlite3 actual (datos de seed_data y pruebas, sin marca):
+  - La aplicación funciona igual con él: turnos, paneles, QR, etc.
+  - seed_data se niega (no sabe si los datos son de demostración) hasta que
+    la base se adopte (sección 3) o se reemplace por una base nueva.
+  - `migrate` le agrega la tabla vacía turnos_marcabase (no cambia datos).
+  - Adoptarla agrega solo la marca y el manifiesto.
+  - En ambos casos el archivo cambia: NO agregar db.sqlite3 a los commits.
+
+Base de desarrollo nueva desde cero (borra los datos locales):
+    copy db.sqlite3 ..\db_respaldo.sqlite3     (respaldo, recomendado)
+    del db.sqlite3
+    python manage.py migrate
+    python manage.py seed_data --nueva-base-demo db.sqlite3
+
+4. PRODUCCIÓN
+-------------
+    python manage.py migrate
+    python manage.py inicializar_soltat marcar-produccion --base <nombre de la base>
+  Requiere SOLTAT_ENTORNO=produccion y una base sin usuarios de demostración.
+  Pendiente de implementar: inicializar_soltat admin, configurar y verificar.
+
+5. PENDIENTE DE DECISIÓN: CANTIDAD DE RAMPAS
+--------------------------------------------
+  - Código actual: 5 rampas (migración turnos 0007_cargar_rampas y seed_data),
+    con el reparto Massalin 1-2, Alliance One 3-5, Cooperativa 1-5.
+  - Especificación operativa ("Sistema de Gestión Logística y Distribución de
+    Cupos de Acopio"): 6 puertas (bahías/rampas) de descarga simultánea, con
+    50.000 kg y 3.125 kg/h por puerta.
+  No se cambia nada hasta que el equipo decida. En una base limpia la migración
+  deja 5 rampas sin empresas asignadas.
